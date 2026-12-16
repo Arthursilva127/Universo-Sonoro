@@ -38,6 +38,20 @@ echo "android.jar: $ANDROID_JAR"
 VERSION_CODE=38
 VERSION_NAME="2.0"
 
+# Imagens do build (ícones/splash) ficam em images/*.b64 e são
+# decodificadas para os caminhos originais, byte a byte idênticas
+# (confira com: sha256sum -c images/SHA256SUMS.txt)
+for f in $(find images -name '*.b64' | sort); do
+  dest="${f#images/}"
+  dest="${dest%.b64}"
+  mkdir -p "$(dirname "$dest")"
+  base64 -d "$f" > "$dest"
+done
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum -c images/SHA256SUMS.txt >/dev/null
+  echo "Imagens decodificadas e conferidas (SHA-256 OK)"
+fi
+
 # O index.html da raiz é a fonte; a cópia em assets/ vai dentro do APK
 cp index.html assets/index.html
 

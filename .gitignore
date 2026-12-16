@@ -5,3 +5,10 @@ build/
 *.keystore
 *.jks
 local.properties
+
+# Imagens decodificadas pelo build.sh a partir de images/*.b64
+assets/splash-logo.webp
+res/drawable/*.webp
+res/mipmap-*/ic_launcher.png
+# Imagens da ficha (vão nos metadados da loja, fora deste repo)
+fastlane/metadata/android/*/images/

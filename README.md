@@ -46,7 +46,11 @@ início do `build.sh`). Nenhuma senha fica neste repositório.
 - `index.html` — interface do player e da calculadora (a cópia em
   `assets/` é a que vai dentro do APK)
 - `res/` — recursos Android (ícones, splash, estilos)
-- `fastlane/` — textos e imagens da ficha nas lojas
+- `images/` — imagens do build (ícones e splash) em base64; o
+  `build.sh` decodifica para os caminhos originais antes de compilar,
+  byte a byte idênticas (hashes em `images/SHA256SUMS.txt`)
+- `fastlane/` — textos da ficha nas lojas (título, descrições,
+  changelog); as imagens da ficha acompanham os metadados da loja
 
 ## Licença
 
