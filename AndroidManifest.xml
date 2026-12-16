@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.arthur.universosonoro"
+    android:versionCode="38"
+    android:versionName="2.0">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
+
+    <!-- v6: SEM internet e SEM câmera/microfone. O player não grava nada.
+         Permissões pedidas só na tela da 1ª abertura (ponte AndroidPerms),
+         nesta ordem: 1º notificações = tocar em 2º plano (Android 13+);
+         2º fotos/galeria (capas de álbum); 3º arquivos de áudio/vídeo
+         (músicas do aparelho). Nada é pedido sozinho ao abrir. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- v10: visibilidade do app de compartilhamento (Android 11+).
+         Sem isto, o Android esconde os outros apps do nosso app e o
+         getPackageInfo() diz que o WhatsApp "não está instalado"
+         mesmo estando — foi a causa do erro visto no print da v9.
+         Declarar o pacote aqui faz a detecção funcionar. -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="audio/*" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:hardwareAccelerated="true"
+        android:allowBackup="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.UniversoSonoro.Splash"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- v8: compartilhar músicas — o provedor serve o arquivo de áudio
+             da pasta de cache do app para o WhatsApp
+             (só leitura, só o arquivo que o usuário escolheu compartilhar,
+             e só enquanto o app existe). Sem ele, o Intent de
+             compartilhamento não teria como entregar o arquivo. -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="com.arthur.universosonoro.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

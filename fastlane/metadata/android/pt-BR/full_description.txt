@@ -1,0 +1,12 @@
+O Universo Sonoro é um reprodutor de músicas 100% offline com calculadora básica e científica integrada. Sem anúncios, sem conta e sem coleta de dados: o aplicativo não tem permissão de internet e tudo fica no seu aparelho.
+
+Recursos:
+• Toca as músicas do aparelho em primeiro e segundo plano, com controles e capa do álbum na notificação e suporte a fones Bluetooth
+• Biblioteca com capas, favoritos, playlists, busca e ordenação
+• Repetir faixa, repetir tudo, aleatório, equalizador, velocidade de reprodução e timer para dormir
+• Continua de onde parou ao reabrir, sempre pausado esperando o seu play
+• Compartilhar músicas em mp3
+• Calculadora básica e científica sem parar a música
+• Temas claro e escuro
+
+Privacidade: o Universo Sonoro não coleta, não envia e não compartilha nenhuma informação pessoal. Não há anúncios, rastreadores nem conta de usuário.

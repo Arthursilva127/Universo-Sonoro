@@ -1,0 +1,13 @@
+Universo Sonoro is a 100% offline music player with a built-in basic and scientific calculator. No ads, no account and no data collection: the app has no internet permission and everything stays on your device.
+
+Features:
+• Plays music from your device in foreground and background, with notification controls, album art and Bluetooth headset support
+• Library with covers, favorites, playlists, search and sorting
+• Repeat one, repeat all, shuffle, equalizer, playback speed and sleep timer
+• Resumes where you left off when reopened, always paused waiting for your play
+• Share songs as mp3
+• Basic and scientific calculator without stopping the music
+• Light and dark themes
+• Interface in Portuguese
+
+Privacy: Universo Sonoro does not collect, send or share any personal information. There are no ads, no trackers and no user account.

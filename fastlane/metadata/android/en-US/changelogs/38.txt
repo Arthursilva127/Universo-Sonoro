@@ -1,0 +1,1 @@
+Fixes for infinite loop playback, notification progress sync and paused start on reopen

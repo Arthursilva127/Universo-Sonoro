@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v22: light blue opening background (azul claro), matching the
+         in-app splash gradient's mid tone so there is no color jump
+         between the native splash and the opening animation. -->
+    <color name="splash_bg">#8FD0FB</color>
+</resources>

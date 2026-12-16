@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v20: native launch splash theme. The window background is the
+         splash drawable (light blue + app icon), so the app shows its own
+         face from the first frame instead of a blank screen while the
+         WebView loads. The in-app 5s splash (tap to skip) is unchanged. -->
+    <style name="Theme.UniversoSonoro.Splash" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+</resources>

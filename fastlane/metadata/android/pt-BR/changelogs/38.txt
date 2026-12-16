@@ -1,0 +1,1 @@
+Correções do loop infinito, da sincronização da notificação e da abertura pausada do aplicativo

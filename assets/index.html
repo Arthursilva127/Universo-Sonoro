@@ -1,0 +1,2797 @@
+<!doctype html>
+<html lang="pt-BR" class="splash-lock">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#8fd0fb">
+<link rel="icon" href="data:,">
+<title>Universo Sonoro</title>
+<!-- Sem fontes externas: o app funciona 100% offline, só com fontes do aparelho. -->
+<style>
+:root{
+  --bg:#f4f1ea; --bg2:#ece7db; --card:#fffdf8; --card2:#f7f3ea;
+  --ink:#1c1930; --muted:#6d687f; --line:#ddd6c6;
+  --accent:#e8590c; --accent2:#0ca678; --accent-ink:#fff;
+  --player-bg:#17142b; --player-card:#221e3d; --player-ink:#f5f2ff; --player-muted:#a49ec4;
+  --key:#fffdf8; --key-ink:#1c1930; --key-op:#ffe8d6; --key-sci:#e6fcf5; --key-eq:#e8590c;
+  --shadow:0 10px 30px rgba(28,25,48,.12);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0d0b18; --bg2:#12101f; --card:#1a172e; --card2:#211d3a;
+    --ink:#f2efff; --muted:#a49ec4; --line:#322d52;
+    --key:#262242; --key-ink:#f2efff; --key-op:#3d2c1e; --key-sci:#17382f;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+/* v7: quadrado azul ao tocar — o CSS sozinho nao basta (o WebView tambem
+   desenha o destaque de foco padrao do Android; ver MainActivity.java),
+   mas ele tambem precisa estar aqui: sem isto cada toque destaca o elemento. */
+*{-webkit-tap-highlight-color:transparent}
+button,a,input,select,textarea,label,summary,[role="button"],div[role="button"],div[onclick],[tabindex],.track,.ctl,.tab,.key{outline:none;-webkit-tap-highlight-color:transparent}
+*:focus-visible{outline:none !important;box-shadow:none !important}
+::selection{background:transparent;color:inherit}
+
+/* ---------- v9: tela de abertura (splash) ---------- */
+/* v22: fundo da abertura em azul claro vivo (combina com o player),
+   mesmo tom da splash nativa (#8fd0fb) — sem salto de cor ao abrir.
+   Titulo/subtitulo/notas escurecidos para ler bem sobre o azul claro. */
+/* Aparece toda vez que o app abre, antes de tudo: na primeira vez, depois
+   dela vem o menu de permissões; nas outras, vai direto para o player.
+   A abertura some por JS (5s); o CSS tambem a esconde sozinho depois
+   de ~8s (splashAutoHide), caso o JS falhe e ela nunca trave o app.
+   Tocar na abertura pula ela na hora. */
+.splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 90% at 50% 0%,#cdeeff 0%,#8fd0fb 48%,#57aef2 100%);color:#0d3557;overflow:hidden;touch-action:none;animation:splashAutoHide .6s ease 8s forwards}
+/* v21: durante a abertura a pagina fica travada — sem barra de rolagem
+   e sem deslizar para cima/baixo atras da animacao. A classe sai no
+   hideSplash() (e por um timer de seguranca, caso o JS principal falhe). */
+html.splash-lock,html.splash-lock body{overflow:hidden;height:100%;overscroll-behavior:none}
+.splash::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 20% 30%,#ffffff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 70% 15%,#ffb35c 50%,transparent 51%),radial-gradient(1px 1px at 85% 60%,#ffffff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 35% 75%,#1971c2 50%,transparent 51%),radial-gradient(1px 1px at 55% 45%,#ffffff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 10% 65%,#0ca678 50%,transparent 51%);opacity:.9;animation:splashTwinkle 2.2s ease-in-out infinite alternate;pointer-events:none}
+@keyframes splashTwinkle{from{opacity:.45}to{opacity:.95}}
+.splash::after{content:"";position:absolute;left:50%;bottom:-40%;width:140vw;height:70vh;transform:translateX(-50%);background:radial-gradient(50% 100% at 50% 100%,rgba(232,89,12,.34),transparent 70%);pointer-events:none}
+.splash-logo{position:relative;width:min(200px,52vw);aspect-ratio:1;border-radius:28%;box-shadow:0 0 0 1px rgba(255,255,255,.7),0 18px 45px rgba(13,84,140,.35),0 0 70px rgba(232,89,12,.35);animation:splashFloat 2.4s ease-in-out infinite}
+@keyframes splashFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-9px) scale(1.02)}}
+.splash-title{position:relative;margin:0;font-size:clamp(1.7rem,8vw,2.3rem);font-weight:900;letter-spacing:-.02em;line-height:1.05;background:linear-gradient(90deg,#e8590c,#d9480f 35%,#7048e8 70%,#0b7285);-webkit-background-clip:text;background-clip:text;color:transparent;animation:splashUp .7s ease both .15s}
+.splash-sub{position:relative;margin:0;font-size:.78rem;font-weight:700;letter-spacing:.34em;text-transform:uppercase;color:#155e8a;animation:splashUp .7s ease both .3s}
+@keyframes splashUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.splash-eq{position:relative;display:flex;gap:5px;height:32px;align-items:flex-end;animation:splashUp .7s ease both .45s}
+.splash-eq i{width:5px;border-radius:99px;background:linear-gradient(180deg,#e8590c,#0ca678);transform-origin:bottom;animation:splashEq .9s ease-in-out infinite}
+.splash-eq i:nth-child(1){height:40%;animation-delay:0s}
+.splash-eq i:nth-child(2){height:85%;animation-delay:.12s}
+.splash-eq i:nth-child(3){height:60%;animation-delay:.24s}
+.splash-eq i:nth-child(4){height:100%;animation-delay:.06s}
+.splash-eq i:nth-child(5){height:55%;animation-delay:.3s}
+.splash-eq i:nth-child(6){height:80%;animation-delay:.18s}
+.splash-eq i:nth-child(7){height:45%;animation-delay:.36s}
+@keyframes splashEq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+.splash-note{position:absolute;font-size:1.3rem;color:rgba(13,71,122,.6);animation:splashRise 2.4s ease-in infinite;pointer-events:none}
+@keyframes splashRise{0%{opacity:0;transform:translateY(10px) rotate(-8deg)}25%{opacity:.8}100%{opacity:0;transform:translateY(-70px) rotate(10deg)}}
+.splash.hide{opacity:0;visibility:hidden;transition:opacity .55s ease,visibility 0s linear .55s}
+@keyframes splashAutoHide{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion: reduce){.splash-logo,.splash::before,.splash-eq i,.splash-note{animation:none}.splash{animation:splashAutoHide .5s ease 8s forwards}}
+
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--ink)}
+button,[role="button"],select,input{font-family:inherit}
+button{min-height:44px;cursor:pointer}
+img{max-width:100%;display:block}
+
+/* ---------- Top bar / tabs ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:clamp(1rem,4vw,1.2rem);letter-spacing:-.02em}
+.brand .dot{width:38px;height:38px;border-radius:12px;background:var(--player-bg);display:grid;place-items:center;font-size:20px}
+.brand small{display:block;font-weight:600;font-size:.72rem;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+/* ---------- Menu inferior (v4): Player / Calculadora embaixo, fáceis de tocar ---------- */
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;gap:10px;justify-content:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.bottomnav .tab{flex:1;max-width:240px;min-height:52px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 18px;font-weight:700;font-size:.95rem;display:flex;align-items:center;justify-content:center;gap:8px}
+.bottomnav .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+
+/* ---------- Layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:18px 14px 180px} /* v4: espaço p/ mini-player + menu inferior */
+.app-grid{display:grid;grid-template-columns:1fr;gap:20px}
+@media(min-width:960px){.app-grid{grid-template-columns:1.05fr .95fr;align-items:start}}
+
+/* ---------- Player ---------- */
+.player{background:var(--player-bg);color:var(--player-ink);border-radius:28px;padding:clamp(14px,4vw,22px);box-shadow:var(--shadow);overflow:hidden}
+.album-head{display:flex;gap:14px;align-items:center;margin-bottom:16px;min-width:0}
+.album-head>div{min-width:0}
+.album-head img{width:64px;height:64px;border-radius:14px;object-fit:cover}
+.album-head h2{margin:0;font-size:1.05rem;line-height:1.2;overflow-wrap:anywhere}
+.album-head p{margin:3px 0 0;color:var(--player-muted);font-size:.85rem;overflow-wrap:anywhere}
+.badge-off{margin-left:auto;background:#0ca678;color:#fff;font-size:.7rem;font-weight:800;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.cover-wrap{position:relative;width:min(360px,86vw);margin:6px auto 4px}
+/* v7: capa MAIOR, QUADRADA e PARADA. Antes ela era um disco redondo que
+   GIRAVA junto com a <img>: a arte ficava de cabeca para baixo metade do
+   tempo e as bordas da arte quadrada eram cortadas pelo circulo. Agora a
+   arte fica direita e inteira, sem nenhum anel ao redor (o anel fino da
+   v13 foi removido na v14: o círculo era maior que a capa quadrada e
+   ficava desalinhado, cruzando as bordas da arte). */
+/* v14: animação de reprodução ao redor da capa, no mesmo estilo da
+   abertura (fundo cósmico, estrelas cintilando, notas subindo,
+   equalizador e brilho pulsante em gradiente girando atrás da capa).
+   Só anima enquanto toca; quando pausa, tudo para e some suavemente.
+   A arte em si nunca gira nem se move — fica sempre direita, como na
+   v7. Nada cruza as bordas da capa: o brilho fica atrás dela. */
+.cover{width:100%;aspect-ratio:1;border-radius:20px;object-fit:cover;border:2px solid #37316b;box-shadow:0 24px 50px rgba(0,0,0,.5)}
+/* v13: animação de reprodução ao redor da capa, no mesmo estilo da
+   abertura (fundo cósmico, estrelas cintilando, notas subindo,
+   equalizador e brilho pulsante). Só anima enquanto toca; quando
+   pausa, tudo para e some suavemente. A arte em si nunca gira
+   nem se move — fica sempre direita, como na v7. */
+.cover-wrap.playing::after{content:"";position:absolute;inset:-18px;border-radius:30px;background:conic-gradient(from 0deg,rgba(232,89,12,.38),rgba(122,92,255,.32),rgba(12,166,120,.28),rgba(232,89,12,.38)),radial-gradient(60% 60% at 50% 50%,rgba(232,89,12,.30),rgba(122,92,255,.20) 55%,transparent 75%);filter:blur(16px);animation:coverGlowSpin 9s linear infinite;pointer-events:none;z-index:-1}
+@keyframes coverGlowSpin{0%{opacity:.6;transform:rotate(0deg) scale(.98)}50%{opacity:1;transform:rotate(180deg) scale(1.03)}100%{opacity:.6;transform:rotate(360deg) scale(.98)}}
+.cover-aura{position:absolute;inset:-14px;border-radius:28px;pointer-events:none;opacity:0;transition:opacity .6s ease;background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 88% 18%,#ffd9a8 50%,transparent 51%),radial-gradient(1px 1px at 92% 72%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 6% 78%,#c4b5fd 50%,transparent 51%),radial-gradient(1px 1px at 50% 6%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 78% 88%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 30% 8%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 68% 94%,#ffd9a8 50%,transparent 51%)}
+.cover-wrap.playing .cover-aura{opacity:.9;animation:coverTwinkle 2.2s ease-in-out infinite alternate,coverAuraDrift 9s ease-in-out infinite alternate}
+@keyframes coverAuraDrift{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+@keyframes coverTwinkle{from{opacity:.45}to{opacity:.95}}
+.cover-note{position:absolute;font-size:1.35rem;color:rgba(255,255,255,.7);opacity:0;pointer-events:none;text-shadow:0 0 12px rgba(232,89,12,.8)}
+.cover-wrap.playing .cover-note{animation:coverRise 2.8s ease-in infinite}
+@keyframes coverRise{0%{opacity:0;transform:translateY(8px) rotate(-8deg)}25%{opacity:.9}100%{opacity:0;transform:translateY(-78px) rotate(10deg)}}
+.cover-eq{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:4px;height:28px;align-items:flex-end;background:rgba(13,11,24,.65);padding:6px 10px;border-radius:999px;opacity:0;transition:opacity .4s ease;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.45),0 0 14px rgba(232,89,12,.35)}
+.cover-wrap.playing .cover-eq{opacity:1}
+.cover-eq i{width:4px;border-radius:99px;background:linear-gradient(180deg,#e8590c,#0ca678);transform-origin:bottom;animation:coverEq .9s ease-in-out infinite}
+.cover-eq i:nth-child(1){height:40%;animation-delay:0s}
+.cover-eq i:nth-child(2){height:85%;animation-delay:.12s}
+.cover-eq i:nth-child(3){height:60%;animation-delay:.24s}
+.cover-eq i:nth-child(4){height:100%;animation-delay:.06s}
+.cover-eq i:nth-child(5){height:55%;animation-delay:.3s}
+.cover-eq i:nth-child(6){height:80%;animation-delay:.18s}
+.cover-eq i:nth-child(7){height:45%;animation-delay:.36s}
+@keyframes coverEq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+@media (prefers-reduced-motion: reduce){.cover-wrap.playing::after,.cover-wrap.playing .cover-aura,.cover-wrap.playing .cover-note,.cover-wrap.playing .cover-eq i{animation:none}.cover-wrap.playing .cover-aura,.cover-wrap.playing .cover-note{opacity:0}.cover-wrap.playing::after{opacity:.4}}
+.now{text-align:center;margin-top:14px}
+.now h3{margin:0;font-size:clamp(1.15rem,5vw,1.6rem);line-height:1.15;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.now p{margin:4px 0 0;color:var(--player-muted)}
+canvas#viz{width:100%;max-width:100%;height:64px;display:block;margin-top:12px}
+.progress-row{display:flex;align-items:center;gap:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;color:var(--player-muted);margin-top:6px}
+input[type=range]{accent-color:var(--accent);flex:1;height:36px}
+.controls{display:flex;align-items:flex-start;justify-content:center;gap:clamp(4px,2vw,10px);margin-top:6px;flex-wrap:wrap}
+.ctl{width:52px;height:52px;border-radius:50%;border:1px solid #37316b;background:var(--player-card);color:var(--player-ink);font-size:19px;display:grid;place-items:center}
+.ctl.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ctl.play{width:70px;height:70px;font-size:27px;background:var(--accent);border-color:var(--accent);color:#fff}
+.ctl.small{width:46px;height:46px;font-size:16px}
+.player-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.player-tools label{font-size:.78rem;font-weight:700;color:var(--player-muted);display:block;margin-bottom:4px}
+.player-tools select,.player-tools input[type=text]{width:100%;min-height:44px;border-radius:12px;border:1px solid #37316b;background:var(--player-card);color:var(--player-ink);padding:8px 10px}
+.vol-row{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--player-muted);font-size:.85rem;font-weight:700}
+.timer-note{text-align:center;color:var(--player-muted);font-size:.82rem;min-height:1.2em;margin:8px 0 0}
+.lib-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.lib-btn{flex:1;min-width:120px;border-radius:12px;border:1px solid #37316b;background:var(--player-card);color:var(--player-ink);padding:10px;font-weight:700;font-size:.86rem}
+.lib-btn.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.del-btn{background:none;border:none;font-size:17px;min-width:44px;min-height:44px;color:var(--muted)}
+.file-card{border:2px solid var(--accent);background:var(--card2);border-radius:18px;padding:18px;margin-bottom:16px}
+.file-card h3{margin:0 0 6px;font-size:1.1rem}
+.file-card p{margin:0 0 12px}
+/* Playlist */
+.playlist{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;box-shadow:var(--shadow)}
+.playlist h3{margin:0 0 4px;font-size:1.15rem}
+.playlist .sub{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+/* v22: linha vermelha forte apresentando as dicas (pedido do Arthur) */
+.playlist .dicas-label{color:#e11d2e;font-weight:800;font-size:.95rem;line-height:1.25;margin:0 0 4px;letter-spacing:.01em}
+@media (prefers-color-scheme: dark){.playlist .dicas-label{color:#ff4757}}
+.search{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);padding:10px 12px;margin-bottom:12px}
+/* v6: faixa em grade — o título usa a largura toda (até 2 linhas) e o
+   subtítulo não é mais espremido pelos 4 botões de ação, que foram para
+   a linha de baixo. Antes, capa + 4 botões de 44px + duração comiam
+   ~350px e sobravam ~10px para o texto: era isso que cortava os nomes
+   para "Anu..." e quebrava o subtítulo palavra por palavra.
+   v8: as ações ganharam a 3ª linha só para elas (o botão de compartilhar
+   é o 5º botão) — título e subtítulo continuam com a largura toda. */
+.track{display:grid;grid-template-columns:52px minmax(0,1fr) auto;grid-template-areas:"cover title meta" "cover sub sub" "cover actions actions";column-gap:12px;row-gap:4px;align-items:center;width:100%;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--line);padding:12px 6px;color:var(--ink)}
+.track:last-child{border-bottom:none}
+.track img{grid-area:cover;width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;align-self:center}
+.track .t-info{display:contents}
+.track .t-info b{grid-area:title;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;overflow-wrap:anywhere}
+.track .t-info span{grid-area:sub;color:var(--muted);font-size:.82rem;line-height:1.35;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.track .t-meta{grid-area:meta;display:flex;align-items:center;gap:6px}
+.track .t-actions{grid-area:actions;display:flex;align-items:center;gap:2px;justify-content:flex-end}
+.track .t-actions .fav,.track .t-actions .pl-add,.track .t-actions .share-btn,.track .t-actions .del-btn{min-width:40px;width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center}
+.track .t-dur{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;color:var(--muted)}
+/* v14: seleção múltipla de músicas — caixinha sobre a capa, linha marcada
+   e barra de ações (Tudo / Compartilhar / Excluir / Cancelar). */
+.track{position:relative}
+.sel-check{position:absolute;left:19px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(20,16,43,.55);color:#fff;font-size:15px;font-weight:900;line-height:1;display:grid;place-items:center;z-index:2;padding:0;min-width:26px;min-height:26px}
+.sel-check.on{background:var(--accent);border-color:var(--accent)}
+.track.sel{outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px}
+#trackList.sel-mode .t-actions{display:none}
+.sel-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--player-card);color:var(--player-ink);border-radius:14px;padding:10px 12px;margin:10px 0}
+.sel-bar[hidden]{display:none} /* v19: o display:flex acima anulava o atributo hidden — a barra (com Tudo/Compartilhar/Excluir) ficava sempre visível e o Tudo podia ser tocado antes de "Selecionar" */
+.sel-bar .sel-count{flex:1;min-width:140px;font-weight:700;font-size:.9rem}
+.sel-bar button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;font-weight:800;font-size:.88rem}
+.sel-bar button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.sel-bar button.danger{border-color:#e03131;color:#e03131}
+.sel-bar button:disabled{opacity:.45}
+.track.playing{background:var(--card2);border-radius:12px}
+.track.playing b{color:var(--accent)}
+.fav{background:none;border:none;font-size:19px;min-width:44px;color:var(--muted)}
+.fav.on{color:#e03131}
+.eq-bars{display:none;gap:2px;align-items:flex-end;height:16px}
+.playing .eq-bars{display:flex}
+.eq-bars i{width:3px;background:var(--accent2);animation:eq .7s ease-in-out infinite alternate}
+.eq-bars i:nth-child(2){animation-delay:.2s}.eq-bars i:nth-child(3){animation-delay:.4s}
+@keyframes eq{from{height:4px}to{height:16px}}
+@media (prefers-reduced-motion: reduce){.eq-bars i{animation:none;height:10px}}
+
+/* ---------- Calculator ---------- */
+/* v33: fundo do cartao da calculadora IGUAL ao do player
+   (var(--player-bg) #17142b) na basica e na cientifica, tema claro
+   e escuro; textos/bordas ajustados p/ contraste sobre o fundo escuro.
+   Teclas mantem as cores personalizadas e o flash de clique. */
+.calc{background:var(--player-bg);color:var(--player-ink);border:1px solid var(--player-card);border-radius:28px;padding:clamp(14px,4vw,20px);box-shadow:var(--shadow)}
+.calc h2{margin:0 0 2px;font-size:1.3rem}
+.calc .sub{color:var(--player-muted);margin:0 0 14px;font-size:.9rem}
+.mode-switch{display:flex;background:var(--player-card);border:1px solid #322d52;border-radius:999px;padding:4px;gap:4px;margin-bottom:14px}
+.mode-switch button{flex:1;border:none;background:transparent;border-radius:999px;font-weight:800;color:var(--player-muted);padding:8px}
+.mode-switch button.active{background:var(--player-ink);color:var(--player-bg)}
+.display{background:var(--player-card);color:#fff;border:1px solid #322d52;border-radius:18px;padding:16px;text-align:right;min-height:104px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.display .expr{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.95rem;color:#a49ec4;word-break:break-all;min-height:1.3em}
+.display .result{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(1.6rem,7vw,2.2rem);font-weight:700;word-break:break-all;line-height:1.15}
+.mem-row{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;align-items:center}
+.mem-row button{border:1px solid #322d52;background:var(--player-card);color:var(--player-ink);border-radius:10px;padding:6px 12px;font-weight:700;font-size:.85rem;min-height:40px}
+.mem-row .mem-val{margin-left:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;color:var(--player-muted)}
+.deg-btn.active{background:var(--accent2)!important;color:#fff!important;border-color:var(--accent2)!important}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.key{border:1px solid #322d52;background:var(--key);color:var(--key-ink);border-radius:14px;font-size:clamp(.95rem,4vw,1.1rem);font-weight:700;padding:12px 2px;min-height:54px}
+.key:active{transform:scale(.96)}
+.key.op{background:var(--key-op);color:var(--accent)}
+.key.sci-key{background:var(--key-sci);font-size:.92rem;color:var(--accent2)}
+.key.eq{background:var(--key-eq);color:#fff;font-size:1.4rem}
+.key.danger{color:#e03131}
+@media (prefers-color-scheme: dark){.calc .key.danger{color:#ff8787}.calc .key.op{color:#ffa94d}.calc .key.sci-key{color:#63e6be}}
+.sci-extra{display:none}
+.keys.sci .sci-extra{display:block}
+.history{margin-top:16px}
+.history h3{font-size:1rem;margin:0 0 8px}
+.history ul{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto}
+.history li{border-bottom:1px solid #322d52;padding:8px 4px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem;display:flex;justify-content:space-between;gap:10px;cursor:pointer;background:none;width:100%;text-align:left;border-top:none;border-left:none;border-right:none;color:var(--player-ink);min-height:40px;align-items:center}
+.history li span:first-child{color:var(--player-muted)}
+.history .empty{color:var(--player-muted);font-family:system-ui,sans-serif;font-size:.88rem}
+
+/* ---------- Info ---------- */
+.section{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:var(--shadow)}
+.section h2{margin:0 0 6px;font-size:1.3rem}
+.section p{color:var(--muted);line-height:1.55}
+
+
+
+
+
+
+.feat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media(min-width:700px){.feat-grid{grid-template-columns:repeat(4,1fr)}}
+.feat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:.88rem}
+.feat b{display:block;margin-bottom:3px}
+.feat span{color:var(--muted)}
+footer{color:var(--muted);text-align:center;font-size:.85rem;padding:24px 10px 0;line-height:1.6}
+.view{display:none}
+.view.active{display:block}
+@media(min-width:960px){.view{display:block!important}}
+.mini-player{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px)); /* v4: acima do menu inferior */z-index:60;background:var(--player-bg);color:#fff;border-radius:18px;padding:10px 12px;display:none;align-items:center;gap:10px;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.mini-player.show{display:flex}
+.mini-player img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+.mini-player .m-info{flex:1;min-width:0}
+.mini-player .m-info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92rem}
+.mini-player .m-info span{font-size:.78rem;color:var(--player-muted)}
+.mini-player button{width:48px;height:48px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:19px;flex:none}
+@media(min-width:960px){.mini-player{display:none!important}}
+
+/* ---------- v2: responsivo, rótulos, toast, playlists ---------- */
+/* v2.1: nenhum item pode estourar a largura da tela (era o que cortava o app) */
+.app-grid>*{min-width:0}
+.view{min-width:0}
+.player,.playlist,.calc{min-width:0}
+input[type=range]{min-width:0}
+.track{min-width:0}
+.player-tools>div{min-width:0}
+html,body{overflow-x:clip;max-width:100vw}
+.now p{font-size:clamp(.85rem,3.4vw,1rem);overflow-wrap:anywhere}
+.ctl svg{display:block}
+.ctl-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none}
+.ctl-wrap>span{font-size:.66rem;font-weight:700;color:var(--player-muted);line-height:1;text-align:center}
+/* v23/v24: rotulo em duas linhas ("Voltar / tudo", pedido do Arthur) — mesmo
+   tamanho de fonte dos vizinhos, sem espremer as letras e sem alargar a
+   fileira de controles (a largura continua sendo a do botao). */
+.ctl-wrap>span.two-line{line-height:1.15}
+#toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom,0px)); /* v4: acima do mini-player */transform:translateX(-50%) translateY(8px);background:#17142b;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:80;max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.pl-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.pl-bar select{flex:1;min-width:150px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);padding:8px 10px;font-weight:700}
+.pl-bar button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;font-weight:700;min-height:44px}
+.pl-bar button.danger{color:#e03131;border-color:#e03131}
+.pl-hint{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+.search-label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:4px}
+.pl-picker{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.pl-picker[hidden]{display:none}
+.pl-picker .sheet{background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:18px;max-height:70vh;overflow:auto}
+.pl-picker h3{margin:0 0 4px}
+.pl-picker p{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+.pl-picker .opt{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px;margin-bottom:8px;font-weight:700}
+.pl-picker .opt.new{background:var(--accent);border-color:var(--accent);color:#fff}
+.pl-picker .cancel{display:block;width:100%;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px;font-weight:700}
+/* ---------- v4: editar música (título, artista, estilo, álbum, capa) ---------- */
+.edit-label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:12px 0 4px}
+.edit-input{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);padding:10px 12px;font-size:1rem}
+.edit-cover-row{display:flex;gap:12px;align-items:flex-start;margin-top:4px}
+.edit-cover-row img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:none;background:var(--card2)}
+.edit-cover-row .opt{margin-bottom:8px}
+.edit-cover-row .opt.ghost{background:transparent}
+.track .pl-add,.track .share-btn{background:none;border:none;color:var(--muted);min-width:44px;min-height:44px}
+.fav svg,.del-btn svg,.pl-add svg,.share-btn svg{vertical-align:middle}
+/* ---------- v8: compartilhar música (arquivo MP3 p/ WhatsApp) ---------- */
+.share-info{border:1px solid var(--line);border-radius:14px;background:var(--card2);padding:12px 14px;margin:0 0 12px}
+.share-info .row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:.92rem}
+.share-info .row+.row{border-top:1px solid var(--line)}
+.share-info .row span:first-child{color:var(--muted);font-weight:700;flex:none}
+.share-info .row span:last-child{text-align:right;overflow-wrap:anywhere}
+.share-note{color:var(--muted);font-size:.85rem;line-height:1.5;margin:0 0 12px}
+.share-apps{display:grid;gap:8px;margin-bottom:12px}
+.share-app{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:1.5px solid var(--line);color:var(--ink);border-radius:14px;padding:12px 14px;font-weight:800;font-size:1rem}
+.share-app .app-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:1.15rem}
+.share-app .app-ic.wa{background:#25d366}
+.share-app small{display:block;font-weight:600;color:var(--muted);font-size:.8rem}
+.share-app:disabled{opacity:.45}
+.share-status{text-align:center;color:var(--muted);font-size:.88rem;font-weight:700;min-height:1.3em;margin:0 0 8px}
+/* ---------- v6: permissões da primeira abertura ---------- */
+.perm-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center}
+.perm-overlay[hidden]{display:none}
+.perm-sheet{background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}
+.perm-sheet h3{margin:0 0 4px;font-size:1.25rem}
+.perm-intro{color:var(--muted);margin:0 0 14px;line-height:1.5;font-size:.92rem}
+.perm-step{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--card2)}
+.perm-step-head{display:flex;gap:12px;align-items:flex-start}
+.perm-num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800}
+.perm-step-head b{display:block;font-size:1rem;margin-bottom:2px}
+.perm-step-head p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.45}
+.perm-status{flex:none;font-size:.78rem;font-weight:800;color:var(--muted);white-space:nowrap;padding-top:6px}
+.perm-status.ok{color:#2f9e44}
+.perm-status.no{color:#e03131}
+.perm-step-btns{display:flex;gap:8px;margin-top:12px}
+.perm-allow{flex:1;min-height:46px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-weight:800;font-size:.95rem}
+.perm-deny{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-weight:700;font-size:.95rem}
+.perm-note{margin:10px 0 0;color:var(--muted);font-size:.82rem;line-height:1.45}
+.perm-actions{display:flex;gap:8px;margin-top:4px}
+.perm-primary{flex:1;min-height:48px;border:none;border-radius:12px;background:var(--accent2);color:#fff;font-weight:800;font-size:1rem}
+.perm-ghost{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-weight:700}
+.perm-skip{display:block;width:100%;margin-top:10px;background:none;border:none;color:var(--muted);font-weight:700;min-height:40px}
+@media(max-width:480px){
+  .topbar{padding:8px 10px;gap:8px}
+  .bottomnav .tab{padding:8px 12px;font-size:.85rem}
+  .wrap{padding:12px 10px 180px}
+  .ctl{width:46px;height:46px}
+  .ctl.play{width:62px;height:62px}
+  .ctl.small{width:42px;height:42px}
+  .player-tools{grid-template-columns:1fr}
+  .keys{gap:6px}
+  .key{min-height:50px}
+  .album-head img{width:52px;height:52px}
+}
+@media(max-width:360px){
+  .ctl{width:42px;height:42px}
+  .ctl.play{width:56px;height:56px}
+  .cover-wrap{width:min(320px,88vw)}
+  .lib-btn{min-width:120px;font-size:.8rem}
+}
+
+/* ---------- v32: efeito de clique MOMENTANEO (correcao do Arthur) ----------
+   Os botoes NAO ficam brancos: em repouso mantem as cores normais de
+   sempre (como antes da v30) no player principal, em todos os recursos
+   do reprodutor e na calculadora. O branco e so o flash enquanto o
+   dedo esta pressionando, confirmando o clique; ao soltar, cancelar
+   ou rolar, some na hora e o botao volta a cor normal. Nada fica
+   branco depois do clique. Coracao: vermelho quando favoritado,
+   sem cor quando nao. Calculadora: so numeros e o igual tem o flash;
+   operadores e funcoes nao. */
+:root{--press-white:#ffffff;--press-ink:#17142b}
+.ctl,.lib-btn,.pl-bar button,.sel-bar button,.pl-picker .opt,.pl-picker .cancel,.share-app,.bottomnav .tab,.mini-player button,.track .pl-add,.track .share-btn,.track .del-btn,.track .fav,.key[data-num],.key.eq{
+  transition:background-color .06s ease,color .06s ease,border-color .06s ease,box-shadow .12s ease,transform .08s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+/* Coracao: sem cor (neutro, cor normal) / vermelho quando favoritado */
+.fav.on,.track .t-actions .fav.on{color:#e03131}
+.fav:active{transform:scale(.88)}
+/* FLASH BRANCO so enquanto pressiona (some ao soltar) — reprodutor +
+   numeros/igual. Operadores e funcoes da calculadora fora de proposito. */
+.ctl:active,.ctl.pressing,
+.lib-btn:active,.lib-btn.pressing,
+.pl-bar button:active,.pl-bar button.pressing,
+.sel-bar button:active,.sel-bar button.pressing,
+.pl-picker .opt:active,.pl-picker .opt.pressing,
+.pl-picker .cancel:active,.pl-picker .cancel.pressing,
+.share-app:active,.share-app.pressing,
+.bottomnav .tab:active,.bottomnav .tab.pressing,
+.mini-player button:active,.mini-player button.pressing,
+.track .pl-add:active,.track .pl-add.pressing,
+.track .share-btn:active,.track .share-btn.pressing,
+.track .del-btn:active,.track .del-btn.pressing,
+.key[data-num]:active,.key[data-num].pressing,
+.key.eq:active,.key.eq.pressing{
+  background:radial-gradient(circle at 50% 38%,#ffffff 0%,#ffffff 62%,#f4f1e8 100%) !important;
+  color:var(--press-ink) !important;
+  border-color:rgba(255,255,255,.95) !important;
+  box-shadow:0 0 0 3px rgba(255,255,255,.55),0 6px 18px rgba(255,255,255,.35),inset 0 1px 0 #fff !important;
+  transform:scale(.95);
+}
+@media (prefers-reduced-motion: reduce){
+  .ctl,.lib-btn,.pl-bar button,.sel-bar button,.pl-picker .opt,.pl-picker .cancel,.share-app,.bottomnav .tab,.mini-player button,.track .pl-add,.track .share-btn,.track .del-btn,.track .fav,.key[data-num],.key.eq{transition:none}
+}
+
+</style>
+</head>
+<body>
+<!-- v9: tela de abertura — aparece toda vez que o app abre, antes de tudo.
+     Toque nela para pular. -->
+<div id="splash" class="splash" aria-hidden="true">
+  <span class="splash-note" style="left:16%;top:64%;animation-delay:.1s">♪</span>
+  <span class="splash-note" style="right:15%;top:58%;animation-delay:.7s">♫</span>
+  <span class="splash-note" style="left:24%;top:30%;animation-delay:1.2s">♫</span>
+  <img class="splash-logo" src="splash-logo.webp" alt="">
+  <h1 class="splash-title">Universo Sonoro</h1>
+  <p class="splash-sub">Player + Calculadora</p>
+  <div class="splash-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<script>/* v21: seguranca — destrava a rolagem mesmo se o JS principal falhar
+   (a abertura some sozinha por CSS aos ~8,6s). */
+setTimeout(function(){document.documentElement.classList.remove('splash-lock')},8600);</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0118 0v6"/><path d="M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z"/></svg></span><span>Universo Sonoro<small>Player + Calculadora</small></span></div>
+</header>
+
+<div class="wrap">
+<div class="app-grid">
+
+  <!-- ================= PLAYER ================= -->
+  <div class="view active" id="view-player">
+    <section class="player" aria-label="Reprodutor de músicas">
+      <div class="album-head">
+        <img id="headCover" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234a3f8c'/%3E%3Cstop offset='1' stop-color='%2317142b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='url(%23g)'/%3E%3Ctext x='100' y='150' font-size='120' text-anchor='middle' fill='%23ffffff' opacity='.92'%3E%E2%99%AA%3C/text%3E%3C/svg%3E" alt="Capa da faixa atual">
+        <div>
+          <h2>Universo Sonoro — Meu Player</h2>
+          <p>Suas músicas • funciona 100% offline</p>
+        </div>
+        <span class="badge-off">OFFLINE</span>
+      </div>
+
+      <div class="cover-wrap" id="coverWrap">
+        <img class="cover" id="coverImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234a3f8c'/%3E%3Cstop offset='1' stop-color='%2317142b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='url(%23g)'/%3E%3Ctext x='100' y='150' font-size='120' text-anchor='middle' fill='%23ffffff' opacity='.92'%3E%E2%99%AA%3C/text%3E%3C/svg%3E" alt="Capa da faixa atual">
+        <div class="cover-aura" aria-hidden="true"></div>
+        <span class="cover-note" style="left:4%;top:62%;animation-delay:0s" aria-hidden="true">♪</span>
+        <span class="cover-note" style="right:3%;top:38%;animation-delay:.9s" aria-hidden="true">♫</span>
+        <span class="cover-note" style="left:12%;top:14%;animation-delay:1.7s" aria-hidden="true">♫</span>
+        <span class="cover-note" style="right:11%;top:70%;animation-delay:2.2s" aria-hidden="true">♪</span>
+        <div class="cover-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <div class="now">
+        <h3 id="nowTitle">Nenhuma música ainda</h3>
+        <p id="nowArtist">Adicione suas músicas para começar a ouvir</p>
+      </div>
+
+      <canvas id="viz" width="320" height="128" aria-hidden="true"></canvas>
+
+      <div class="progress-row">
+        <span id="curTime">0:00</span>
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Progresso da música">
+        <span id="durTime">0:00</span>
+      </div>
+
+      <div class="controls">
+        <div class="ctl-wrap"><button class="ctl small" id="shuffleBtn" title="Aleatório: embaralha a ordem das músicas" aria-label="Aleatório"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><span>Aleatório</span></div>
+        <div class="ctl-wrap"><button class="ctl" id="prevBtn" title="Música anterior (ou volta ao início da faixa)" aria-label="Música anterior"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button><span>Anterior</span></div>
+        <div class="ctl-wrap"><button class="ctl play" id="playBtn" title="Tocar ou pausar a música" aria-label="Tocar ou pausar"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><span id="playLabel">Tocar</span></div>
+        <div class="ctl-wrap"><button class="ctl" id="nextBtn" title="Próxima música" aria-label="Próxima música"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><span>Próxima</span></div>
+        <div class="ctl-wrap"><button class="ctl small" id="stopBtn" title="Voltar tudo: encerra a reprodução e fecha a barra de controles" aria-label="Voltar tudo"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button><span class="two-line">Voltar<br>tudo</span></div>
+        <div class="ctl-wrap"><button class="ctl small" id="repeatBtn" title="Repetir" aria-label="Repetir"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/></svg></button><span>Repetir</span></div>
+      </div>
+
+      <div class="vol-row"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 00-2.5-4.03v8.05A4.5 4.5 0 0016.5 12z"/></svg> Volume
+        <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume">
+        <span id="volVal">80%</span>
+      </div>
+
+      <div class="player-tools">
+        <div>
+          <label for="eqSel">Equalizador</label>
+          <select id="eqSel">
+            <option value="normal">Normal</option>
+            <option value="grave">Graves fortes</option>
+            <option value="agudo">Agudos / Voz</option>
+            <option value="pop">Pop</option>
+            <option value="rock">Rock</option>
+            <option value="jazz">Jazz suave</option>
+          </select>
+        </div>
+        <div>
+          <label for="timerSel">Timer para dormir</label>
+          <select id="timerSel">
+            <option value="0">Desligado</option>
+            <option value="5">5 minutos</option>
+            <option value="10">10 minutos</option>
+            <option value="15">15 minutos</option>
+            <option value="30">30 minutos</option>
+            <option value="fim">No fim da faixa</option>
+          </select>
+        </div>
+        <div>
+          <label for="speedSel">Velocidade</label>
+          <select id="speedSel">
+            <option value="0.8">0.8× lenta</option>
+            <option value="1" selected>1× normal</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5× rápida</option>
+          </select>
+        </div>
+        <div>
+          <label for="sortSel">Ordenar playlist</label>
+          <select id="sortSel">
+            <option value="album">Ordem do álbum</option>
+            <option value="az">Nome (A–Z)</option>
+            <option value="genre">Gênero</option>
+            <option value="fav">Favoritas primeiro</option>
+          </select>
+        </div>
+      </div>
+      <p class="timer-note" id="timerNote"></p>
+
+      <input type="file" id="fileInput" accept="audio/*" multiple hidden>
+      <div class="lib-actions">
+        <button class="lib-btn primary" id="addBtn" type="button">＋ Adicionar músicas</button>
+        <button class="lib-btn" id="clearLibBtn" type="button">Apagar salvas</button>
+        <button class="lib-btn" id="permBtn" type="button">Permissões do app</button>
+      </div>
+      <audio id="fileAudio" preload="metadata"></audio>
+    </section>
+
+    <section class="playlist" aria-label="Playlist do álbum">
+      <h3>Minhas músicas</h3>
+      <p class="dicas-label">Dicas do universo sonoro:</p>
+      <p class="sub">Toque numa faixa para tocar, no coração para favoritar, no botão de lista para incluir a música numa playlist e no botão de compartilhar para enviar a música em mp3 no whatsapp. Use “Selecionar” para marcar várias músicas de uma vez e compartilhar ou apagar todas juntas.</p>
+      <div class="pl-bar">
+        <select id="plSelect" aria-label="Playlist atual"></select>
+        <button id="plNewBtn" type="button">Nova playlist</button>
+        <button id="plRenameBtn" type="button">Renomear</button>
+        <button id="plDeleteBtn" class="danger" type="button">Excluir</button>
+        <button id="selModeBtn" type="button">Selecionar</button>
+      </div>
+      <p class="pl-hint" id="plHint"></p>
+      <label class="search-label" for="searchInput">Buscar nas suas músicas</label>
+      <input class="search" type="text" id="searchInput" placeholder="Buscar música…">
+      <div class="sel-bar" id="selBar" hidden>
+        <span class="sel-count" id="selCount"></span>
+        <button id="selAllBtn" type="button">Tudo</button>
+        <button id="selShareBtn" class="primary" type="button">Compartilhar</button>
+        <button id="selDeleteBtn" class="danger" type="button">Excluir</button>
+        <button id="selCancelBtn" type="button">Cancelar</button>
+      </div>
+      <div id="trackList"></div>
+    </section>
+  </div>
+
+  <!-- ================= CALCULATOR ================= -->
+  <div class="view" id="view-calc">
+    <section class="calc" aria-label="Calculadora">
+      <h2>Calculadora Completa</h2>
+      <p class="sub">Básica + científica no mesmo lugar — calcule sem parar a música. Funciona com toque e com o teclado do computador.</p>
+
+      <div class="mode-switch" role="tablist">
+        <button id="modeBasic" class="active">Básica</button>
+        <button id="modeSci">Científica</button>
+      </div>
+
+      <div class="display">
+        <div class="expr" id="calcExpr"></div>
+        <div class="result" id="calcDisplay">0</div>
+      </div>
+
+      <div class="mem-row">
+        <button data-mem="mc">MC</button>
+        <button data-mem="mr">MR</button>
+        <button data-mem="mplus">M+</button>
+        <button data-mem="mminus">M−</button>
+        <button data-mem="ms">MS</button>
+        <button class="deg-btn active" id="degBtn">DEG</button>
+        <span class="mem-val" id="memVal"></span>
+      </div>
+
+      <div class="keys" id="keys">
+        <!-- scientific extra keys (shown in sci mode) -->
+        <button class="key sci-key sci-extra" data-fn="sin">sin</button>
+        <button class="key sci-key sci-extra" data-fn="cos">cos</button>
+        <button class="key sci-key sci-extra" data-fn="tan">tan</button>
+        <button class="key sci-key sci-extra" data-fn="pi">π</button>
+        <button class="key sci-key sci-extra" data-fn="e">e</button>
+
+        <button class="key sci-key sci-extra" data-fn="asin">sin⁻¹</button>
+        <button class="key sci-key sci-extra" data-fn="acos">cos⁻¹</button>
+        <button class="key sci-key sci-extra" data-fn="atan">tan⁻¹</button>
+        <button class="key sci-key sci-extra" data-fn="ln">ln</button>
+        <button class="key sci-key sci-extra" data-fn="log">log</button>
+
+        <button class="key sci-key sci-extra" data-fn="sqrt">√</button>
+        <button class="key sci-key sci-extra" data-fn="sq">x²</button>
+        <button class="key sci-key sci-extra" data-fn="pow">xʸ</button>
+        <button class="key sci-key sci-extra" data-fn="fact">n!</button>
+        <button class="key sci-key sci-extra" data-fn="inv">1/x</button>
+
+        <button class="key sci-key sci-extra" data-fn="sinh">sinh</button>
+        <button class="key sci-key sci-extra" data-fn="cosh">cosh</button>
+        <button class="key sci-key sci-extra" data-fn="tanh">tanh</button>
+        <button class="key sci-key sci-extra" data-fn="abs">|x|</button>
+        <button class="key sci-key sci-extra" data-fn="cbrt">∛</button>
+
+        <button class="key danger" data-act="clear">C</button>
+        <button class="key" data-act="paren-open">(</button>
+        <button class="key" data-act="paren-close">)</button>
+        <button class="key" data-act="back">⌫</button>
+        <button class="key op" data-op="/">÷</button>
+
+        <button class="key" data-num="7">7</button>
+        <button class="key" data-num="8">8</button>
+        <button class="key" data-num="9">9</button>
+        <button class="key" data-act="percent">%</button>
+        <button class="key op" data-op="*">×</button>
+
+        <button class="key" data-num="4">4</button>
+        <button class="key" data-num="5">5</button>
+        <button class="key" data-num="6">6</button>
+        <button class="key" data-act="neg">+/−</button>
+        <button class="key op" data-op="-">−</button>
+
+        <button class="key" data-num="1">1</button>
+        <button class="key" data-num="2">2</button>
+        <button class="key" data-num="3">3</button>
+        <button class="key" data-act="clear-entry">CE</button>
+        <button class="key op" data-op="+">+</button>
+
+        <button class="key" data-num="0">0</button>
+        <button class="key" data-num="00">00</button>
+        <button class="key" data-num=".">.</button>
+        <button class="key" data-act="ans">ANS</button>
+        <button class="key eq" data-act="equals">=</button>
+      </div>
+
+      <div class="history">
+        <h3>Histórico de cálculos</h3>
+        <ul id="historyList"><li class="empty" style="border:none;cursor:default">Nenhum cálculo ainda — o histórico fica só nesta sessão.</li></ul>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Música e calculadora, do seu jeito</h2>
+      <p>A música continua tocando enquanto você calcula. No celular, use o menu embaixo para alternar; no computador, player e calculadora aparecem lado a lado. A mini-barra embaixo da tela mantém o controle da música sempre à mão.</p>
+      <div class="feat-grid">
+        <div class="feat"><b>Aleatório</b><span>Embaralha a ordem das faixas</span></div>
+        <div class="feat"><b>Repetir</b><span>Repete tudo ou só 1 faixa</span></div>
+        <div class="feat"><b>Equalizador</b><span>6 estilos de som prontos</span></div>
+        <div class="feat"><b>Timer</b><span>Para a música sozinho pra dormir</span></div>
+        <div class="feat"><b>Científica</b><span>Trigonometria, log, potências</span></div>
+        <div class="feat"><b>Memória</b><span>MC, MR, M+, M− e MS</span></div>
+        <div class="feat"><b>Suas músicas</b><span>Adicione arquivos do aparelho</span></div>
+        <div class="feat"><b>Offline</b><span>Sem internet, sem conta, sem anúncios</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+  </div>
+
+<footer>Universo Sonoro — seu player de músicas com calculadora completa, feito para Arthur.<br>Sem conta, sem anúncios, sem internet.</footer>
+
+<div class="mini-player" id="miniPlayer">
+  <img id="miniCover" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234a3f8c'/%3E%3Cstop offset='1' stop-color='%2317142b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='url(%23g)'/%3E%3Ctext x='100' y='150' font-size='120' text-anchor='middle' fill='%23ffffff' opacity='.92'%3E%E2%99%AA%3C/text%3E%3C/svg%3E" alt="">
+  <div class="m-info"><b id="miniTitle">Universo Sonoro</b><span id="miniState">Pausado</span></div>
+  <button id="miniPlay" aria-label="Tocar ou pausar"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+</div>
+
+<div id="permOnboarding" class="perm-overlay" hidden>
+  <div class="perm-sheet" role="dialog" aria-modal="true" aria-labelledby="permTitle">
+    <h3 id="permTitle">Permissões do Universo Sonoro</h3>
+    <p class="perm-intro">Na primeira vez, escolha o que o app pode usar. Você pode mudar depois no botão “Permissões do app”.</p>
+    <div class="perm-step">
+      <div class="perm-step-head"><span class="perm-num">1</span><div><b>Tocar em segundo plano</b><p>Mostra a música e os controles (tocar, pausar, próxima, anterior) na barra de notificações, no topo do celular, mesmo com o app minimizado.</p></div><span class="perm-status" id="permStatus-background">Pendente</span></div>
+      <div class="perm-step-btns"><button type="button" class="perm-allow" data-perm="background">Permitir</button><button type="button" class="perm-deny" data-perm="background">Agora não</button></div>
+      <p class="perm-note">Se não permitir, a música pausa sozinha ao minimizar o app e não aparece na barra de notificações.</p>
+    </div>
+    <div class="perm-step">
+      <div class="perm-step-head"><span class="perm-num">2</span><div><b>Fotos e galeria</b><p>Acesso às fotos do aparelho, para escolher capas de álbum para as suas músicas.</p></div><span class="perm-status" id="permStatus-images">Pendente</span></div>
+      <div class="perm-step-btns"><button type="button" class="perm-allow" data-perm="images">Permitir</button><button type="button" class="perm-deny" data-perm="images">Agora não</button></div>
+    </div>
+    <div class="perm-step">
+      <div class="perm-step-head"><span class="perm-num">3</span><div><b>Arquivos e músicas</b><p>Acesso aos arquivos de áudio e mídia do aparelho, para o app encontrar as suas músicas.</p></div><span class="perm-status" id="permStatus-files">Pendente</span></div>
+      <div class="perm-step-btns"><button type="button" class="perm-allow" data-perm="files">Permitir</button><button type="button" class="perm-deny" data-perm="files">Agora não</button></div>
+    </div>
+    <div class="perm-actions"><button id="permOpenSettings" type="button" class="perm-ghost">Abrir configurações do app</button><button id="permFinish" type="button" class="perm-primary">Concluir</button></div>
+    <button id="permSkip" type="button" class="perm-skip">Pular por enquanto</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="plPicker" class="pl-picker" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="plPickerTitle">
+    <h3 id="plPickerTitle">Adicionar à playlist</h3>
+    <p id="plPickerSong"></p>
+    <div id="plPickerList"></div>
+    <button class="opt new" id="plPickerNew" type="button">+ Criar nova playlist com esta música</button>
+    <button class="cancel" id="plPickerCancel" type="button">Cancelar</button>
+  </div>
+</div>
+
+<nav class="bottomnav" aria-label="Seções do app">
+  <button class="tab active" data-view="player"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg> Player</button>
+  <button class="tab" data-view="calc"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/></svg> Calculadora</button>
+</nav>
+
+<div id="editSheet" class="pl-picker" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
+    <h3 id="editSheetTitle">Editar música</h3>
+    <p id="editSheetSong"></p>
+    <label class="edit-label" for="editTitle">Título</label>
+    <input class="edit-input" type="text" id="editTitle" maxlength="120">
+    <label class="edit-label" for="editArtist">Artista / autor</label>
+    <input class="edit-input" type="text" id="editArtist" maxlength="120">
+    <label class="edit-label" for="editGenre">Estilo da música</label>
+    <input class="edit-input" type="text" id="editGenre" maxlength="80" placeholder="Ex.: MPB, Rock, Lo-fi…">
+    <label class="edit-label" for="editAlbum">Álbum</label>
+    <input class="edit-input" type="text" id="editAlbum" maxlength="120">
+    <label class="edit-label">Capa do álbum</label>
+    <div class="edit-cover-row">
+      <img id="editCoverPreview" src="" alt="Capa atual da música">
+      <div>
+        <button class="opt" id="editCoverBtn" type="button">Escolher capa…</button>
+        <button class="opt ghost" id="editCoverRemoveBtn" type="button">Remover capa personalizada</button>
+      </div>
+    </div>
+    <input type="file" id="coverInput" accept="image/*" hidden>
+    <button class="opt new" id="editSaveBtn" type="button" style="margin-top:14px">Salvar alterações</button>
+    <button class="cancel" id="editCancelBtn" type="button">Cancelar</button>
+  </div>
+</div>
+
+<div id="shareSheet" class="pl-picker" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareSheetTitle">
+    <h3 id="shareSheetTitle">Compartilhar música</h3>
+    <p id="shareSheetSong"></p>
+    <div class="share-info" id="shareInfo"></div>
+    <p class="share-note">A música é enviada como arquivo de áudio (mp3) para o whatsapp. Ela chega como áudio na conversa; o Status do whatsapp só aceita foto ou vídeo, então a música não entra no status como áudio.</p>
+    <p class="share-status" id="shareStatus"></p>
+    <div class="share-apps" id="shareApps"></div>
+    <button class="cancel" id="shareCancelBtn" type="button">Cancelar</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   UNIVERSO SONORO — Player (Web Audio, 100% offline) + Calculadora
+   ============================================================ */
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+/* ---------- Tabs ---------- */
+var tabs=document.querySelectorAll('.tab');
+tabs.forEach(function(t){t.addEventListener('click',function(){
+  tabs.forEach(function(x){x.classList.remove('active')});t.classList.add('active');
+  document.querySelectorAll('.view').forEach(function(v){v.classList.remove('active')});
+  $('view-'+t.dataset.view).classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+})});
+function goView(name){tabs.forEach(function(t){if(t.dataset.view===name)t.click()})}
+
+/* ============================================================
+   PLAYER
+   ============================================================ */
+function midi(m){return 440*Math.pow(2,(m-69)/12)}
+/* __META_PARSER_START__ */
+/* Capa e dados da própria música, lidos dos metadados do arquivo (100% offline).
+   MP3: ID3v2 (APIC/TIT2/TPE1) • FLAC: bloco PICTURE + comentários Vorbis
+   OGG/Opus: comentários Vorbis (METADATA_BLOCK_PICTURE) • M4A/MP4: átomo covr.
+   Sem capa embutida no arquivo, usa o desenho neutro PLACEHOLDER_COVER. */
+var PLACEHOLDER_COVER="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234a3f8c'/%3E%3Cstop offset='1' stop-color='%2317142b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='url(%23g)'/%3E%3Ctext x='100' y='150' font-size='120' text-anchor='middle' fill='%23ffffff' opacity='.92'%3E%E2%99%AA%3C/text%3E%3C/svg%3E";
+function mpAscii(b,i,n){var s='';for(var k=0;k<n;k++){var c=b[i+k];if(!c)break;s+=String.fromCharCode(c)}return s}
+function mpU32le(b,i){return (b[i]|(b[i+1]<<8)|(b[i+2]<<16)|(b[i+3]<<24))>>>0}
+function mpU32be(b,i){return ((b[i]<<24)|((b[i+1]<<16))|((b[i+2]<<8))|b[i+3])>>>0}
+function mpSync(b,i){return ((b[i]&0x7f)<<21)|((b[i+1]&0x7f)<<14)|((b[i+2]&0x7f)<<7)|(b[i+3]&0x7f)}
+function mpUtf8(bytes){
+  try{if(window.TextDecoder)return new TextDecoder('utf-8').decode(bytes)}catch(e){}
+  var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);
+  try{return decodeURIComponent(escape(s))}catch(e){return s}
+}
+function mpImage(data,mime){
+  try{var blob=new Blob([data],{type:mime||'image/jpeg'});return{url:URL.createObjectURL(blob),blob:blob}}catch(e){return null}
+}
+function mpFlacPicture(b,i,len){
+  if(len<32||i+len>b.length)return null;
+  var p=i;
+  p+=4; /* tipo da imagem */
+  var ml=mpU32be(b,p);p+=4; if(ml<0||p+ml>i+len)return null;
+  var mime=mpAscii(b,p,ml);p+=ml;
+  var dl=mpU32be(b,p);p+=4+dl;
+  p+=16; /* largura, altura, profundidade, cores */
+  if(p+4>i+len)return null;
+  var dlen=mpU32be(b,p);p+=4;
+  if(dlen<=0||p+dlen>i+len)return null;
+  return mpImage(b.subarray(p,p+dlen),mime);
+}
+function mpVorbisComment(data){
+  var out={title:null,artist:null,album:null,picture:null};
+  try{
+    var p=0;
+    if(data.length<8)return out;
+    var vl=mpU32le(data,p);p+=4+vl;
+    if(p+4>data.length)return out;
+    var count=mpU32le(data,p);p+=4;
+    for(var i=0;i<count&&p+4<=data.length;i++){
+      var l=mpU32le(data,p);p+=4;
+      if(l<0||p+l>data.length)break;
+      var s=mpUtf8(data.subarray(p,p+l));p+=l;
+      var eq=s.indexOf('=');
+      if(eq>0){
+        var k=s.slice(0,eq).toUpperCase(),v=s.slice(eq+1);
+        if(k==='TITLE'&&!out.title)out.title=v.trim();
+        else if(k==='ARTIST'&&!out.artist)out.artist=v.trim();
+        else if(k==='ALBUM'&&!out.album)out.album=v.trim();
+        else if(k==='METADATA_BLOCK_PICTURE'&&!out.picture){
+          try{
+            var bin=atob(v.replace(/\s/g,''));
+            var arr=new Uint8Array(bin.length);
+            for(var q=0;q<bin.length;q++)arr[q]=bin.charCodeAt(q);
+            out.picture=mpFlacPicture(arr,0,arr.length);
+          }catch(e){}
+        }
+      }
+    }
+  }catch(e){}
+  return out;
+}
+function mpId3Text(payload){
+  if(!payload.length)return null;
+  var enc=payload[0],raw=payload.subarray(1);
+  try{
+    if(enc===1||enc===2){
+      var le=true;
+      if(raw.length>=2&&raw[0]===0xFE&&raw[1]===0xFF){le=false;raw=raw.subarray(2)}
+      else if(raw.length>=2&&raw[0]===0xFF&&raw[1]===0xFE){raw=raw.subarray(2)}
+      var s='';
+      for(var i=0;i+1<raw.length;i+=2){var c=le?(raw[i]|(raw[i+1]<<8)):((raw[i]<<8)|raw[i+1]);if(!c)break;s+=String.fromCharCode(c)}
+      return s.replace(/\0/g,'').trim()||null;
+    }
+    if(enc===3)return mpUtf8(raw).replace(/\0/g,'').trim()||null;
+    var s2='';
+    for(var j=0;j<raw.length;j++){if(!raw[j])break;s2+=String.fromCharCode(raw[j])}
+    return s2.trim()||null;
+  }catch(e){return null}
+}
+function mpParseId3(b){
+  if(mpAscii(b,0,3)!=='ID3')return null;
+  var ver=b[3],flags=b[5];
+  var tagSize=mpSync(b,6)+10;
+  var tag=b.subarray(0,Math.min(tagSize,b.length));
+  if(flags&0x80){ /* unsynchronisation: tira o 0x00 depois de 0xFF */
+    var out2=new Uint8Array(tag.length),n=0;
+    for(var i=0;i<tag.length;i++){out2[n++]=tag[i];if(tag[i]===0xFF&&tag[i+1]===0){i++}}
+    tag=out2.subarray(0,n);
+  }
+  var pos=10;
+  if(flags&0x40){
+    var ehSize=ver>=4?mpSync(tag,10):mpU32be(tag,10);
+    pos+=ehSize;
+  }
+  var res={cover:null,title:null,artist:null,album:null};
+  var sizeFn=ver>=4?mpSync:mpU32be;
+  while(pos+10<=tag.length){
+    var id=mpAscii(tag,pos,4);
+    if(!id||id.charCodeAt(0)===0)break;
+    if(!/^[A-Z0-9]{4}$/.test(id))break;
+    var size=sizeFn(tag,pos+4);
+    if(size<=0||pos+10+size>tag.length)break;
+    var pl=tag.subarray(pos+10,pos+10+size);
+    if(id==='APIC'&&!res.cover){
+      var enc=pl[0],p=1;
+      var me=p;while(me<pl.length&&pl[me]!==0)me++;
+      var mime=mpAscii(pl,p,me-p);p=me+1;
+      p++; /* tipo da imagem */
+      if(enc===1||enc===2){while(p+1<pl.length&&!(pl[p]===0&&pl[p+1]===0))p+=2;p+=2}
+      else{while(p<pl.length&&pl[p]!==0)p++;p++}
+      if(p<pl.length)res.cover=mpImage(pl.subarray(p),mime);
+    }else if(id==='TIT2'||id==='TPE1'||id==='TALB'){
+      var t=mpId3Text(pl);
+      if(t){if(id==='TIT2'&&!res.title)res.title=t;else if(id==='TPE1'&&!res.artist)res.artist=t;else if(id==='TALB'&&!res.album)res.album=t}
+    }
+    pos+=10+size;
+  }
+  return res;
+}
+function mpParseFlac(b){
+  if(mpAscii(b,0,4)!=='fLaC')return null;
+  var pos=4,res={cover:null,title:null,artist:null,album:null};
+  while(pos+4<=b.length){
+    var last=b[pos]&0x80,type=b[pos]&0x7f;
+    var len=(b[pos+1]<<16)|(b[pos+2]<<8)|b[pos+3];
+    var start=pos+4;
+    if(start+len>b.length)break;
+    if(type===6&&!res.cover){var u=mpFlacPicture(b,start,len);if(u)res.cover=u}
+    else if(type===4){
+      var vc=mpVorbisComment(b.subarray(start,start+len));
+      if(vc.title&&!res.title)res.title=vc.title;
+      if(vc.artist&&!res.artist)res.artist=vc.artist;
+      if(vc.album&&!res.album)res.album=vc.album;
+      if(vc.picture&&!res.cover)res.cover=vc.picture;
+    }
+    pos=start+len;
+    if(last)break;
+  }
+  return res;
+}
+function mpParseOgg(b){
+  var res={cover:null,title:null,artist:null,album:null};
+  var pos=0,pkt=[];
+  function flush(){
+    if(!pkt.length)return;
+    var total=0;pkt.forEach(function(s){total+=s.length});
+    var all=new Uint8Array(total),o=0;
+    pkt.forEach(function(s){all.set(s,o);o+=s.length});
+    pkt=[];
+    if(all.length>7&&all[0]===3&&mpAscii(all,1,6)==='vorbis'){
+      var vc=mpVorbisComment(all.subarray(7));
+      if(vc.title&&!res.title)res.title=vc.title;
+      if(vc.artist&&!res.artist)res.artist=vc.artist;
+      if(vc.album&&!res.album)res.album=vc.album;
+      if(vc.picture&&!res.cover)res.cover=vc.picture;
+    }
+  }
+  while(pos+27<=b.length){
+    if(mpAscii(b,pos,4)!=='OggS'){pos++;continue}
+    var nsegs=b[pos+26];
+    if(pos+27+nsegs>b.length)break;
+    var segs=b.subarray(pos+27,pos+27+nsegs);
+    var p=pos+27+nsegs;
+    for(var i=0;i<nsegs;i++){
+      var sz=segs[i];
+      if(p+sz>b.length){p=b.length;break}
+      pkt.push(b.subarray(p,p+sz));p+=sz;
+      if(sz<255)flush();
+    }
+    pos=p;
+    if(res.cover&&res.title&&res.artist)break;
+  }
+  flush();
+  return res;
+}
+function mpParseMp4(b){
+  var res={cover:null,title:null,artist:null,album:null};
+  function walk(start,end){
+    var p=start;
+    while(p+8<=end){
+      var size=mpU32be(b,p),type=mpAscii(b,p+4,4);
+      if(size<8)break;
+      var cs=p+8,ce=Math.min(p+size,end);
+      if(type==='meta'){walk(cs+4,ce)}
+      else if(type==='ilst'){walk(cs,ce)}
+      else if(type==='covr'){
+        var q=cs;
+        while(q+16<=ce){
+          var ds=mpU32be(b,q),dt=mpAscii(b,q+4,4);
+          if(ds<16||q+ds>ce)break;
+          if(dt==='data'){
+            var ind=mpU32be(b,q+8);
+            var mime=ind===14?'image/png':'image/jpeg';
+            var u=mpImage(b.subarray(q+16,q+ds),mime);
+            if(u)res.cover=u;
+            break;
+          }
+          q+=ds;
+        }
+      }
+      else if(type==='\u00A9nam'||type==='\u00A9ART'||type==='\u00A9alb'){
+        var r=cs;
+        if(r+16<=ce&&mpAscii(b,r+4,4)==='data'){
+          var dlen=mpU32be(b,r)-16;
+          if(dlen>0&&r+16+dlen<=ce){
+            var txt=mpUtf8(b.subarray(r+16,r+16+dlen)).replace(/\0/g,'').trim();
+            if(type==='\u00A9nam'&&!res.title)res.title=txt;
+            else if(type==='\u00A9ART'&&!res.artist)res.artist=txt;
+            else if(type==='\u00A9alb'&&!res.album)res.album=txt;
+          }
+        }
+      }
+      p+=size;
+    }
+  }
+  if(b.length>=8&&mpAscii(b,4,4)==='ftyp')walk(0,b.length);
+  return res;
+}
+function extractMeta(file){
+  return new Promise(function(resolve){
+    var result={cover:null,title:null,artist:null,album:null};
+    try{
+      var reader=new FileReader();
+      reader.onload=function(){
+        try{
+          var bytes=new Uint8Array(reader.result);
+          var r=null;
+          if(bytes.length>=3&&mpAscii(bytes,0,3)==='ID3')r=mpParseId3(bytes);
+          else if(bytes.length>=4&&mpAscii(bytes,0,4)==='fLaC')r=mpParseFlac(bytes);
+          else if(bytes.length>=4&&mpAscii(bytes,0,4)==='OggS')r=mpParseOgg(bytes);
+          else if(bytes.length>=8&&mpAscii(bytes,4,4)==='ftyp')r=mpParseMp4(bytes);
+          if(r){result.cover=r.cover||null;result.title=r.title||null;result.artist=r.artist||null;result.album=r.album||null}
+        }catch(e){}
+        resolve(result);
+      };
+      reader.onerror=function(){resolve(result)};
+      reader.readAsArrayBuffer(file.slice(0,2*1024*1024));
+    }catch(e){resolve(result)}
+  });
+}
+/* __META_PARSER_END__ */
+/* v4 — capa efetiva: personalizada > embutida no arquivo > desenho neutro */
+function coverOf(t){ return (t&&(t.customCoverUrl||t.coverSrc))||PLACEHOLDER_COVER; }
+function encodeCover(img,S,q){
+  try{
+    var c=document.createElement('canvas'); c.width=S; c.height=S;
+    var ctx=c.getContext('2d');
+    var side=Math.max(img.naturalWidth,img.naturalHeight)||1;
+    var sx=(img.naturalWidth-side)/2, sy=(img.naturalHeight-side)/2;
+    ctx.drawImage(img,sx,sy,side,side,0,0,S,S);
+    return c.toDataURL('image/jpeg',q);
+  }catch(e){return null}
+}
+function updateWebMediaSession(){
+  /* 2a via p/ a capa: a MediaSession do proprio WebView (tela de bloqueio /
+     controles do sistema tambem a leem quando nao ha servico nativo). */
+  try{
+    if(!('mediaSession' in navigator))return;
+    var tr=curTrack(); if(!tr)return;
+    /* v31: a sessao NATIVA (servico) e a unica fonte p/ notificacao/
+       Bluetooth. Nao publicar metadados/posicao nesta via: a sessao do
+       WebView competia com a nativa e a linhazinha da aba de
+       notificacao ficava congelada/errada. Handlers ficam como reserva. */
+    try{ navigator.mediaSession.metadata=null; navigator.mediaSession.playbackState='none'; }catch(e){}
+    /* v25: comandos completos do fone Bluetooth/sistema nesta via também
+       (toque, toque duplo/triplo mapeados pelo aparelho, avançar/voltar,
+       busca) e posição/velocidade p/ o aparelho mostrar o tempo certo. */
+    if(!window.__webMsHandlers){
+      window.__webMsHandlers=true;
+      var ms=navigator.mediaSession;
+      var reg=function(name,fn){ try{ ms.setActionHandler(name,fn); }catch(e){} };
+      reg('play',function(){ if(curTrack()&&!playing)setPlaying(true); });
+      reg('pause',function(){ if(playing)setPlaying(false); });
+      reg('stop',function(){ stopPlayback(); });
+      reg('previoustrack',function(){ prev(); });
+      reg('nexttrack',function(){ next(false); });
+      reg('seekbackward',function(d){ seekBySec(-((d&&d.seekOffset)||10)); });
+      reg('seekforward',function(d){ seekBySec((d&&d.seekOffset)||10); });
+      reg('seekto',function(d){ if(d&&typeof d.seekTime==='number')seekToSec(d.seekTime); });
+    }
+  }catch(e){}
+}
+function sendCoverArt(){
+  /* v7 — CAUSA RAIZ da notificacao sem capa: loadTrack() chamava
+     reportState() (que manda o servico montar a notificacao) ANTES de
+     img.onload terminar, e nada remontava a notificacao quando a capa
+     chegava: setArtFromDataUrl() so guardava o bitmap. Alem disso, se o
+     JPEG 512px passasse de 300 KB a capa era descartada em silencio.
+     Agora: (a) a capa e re-codificada menor (384/256px) em vez de ser
+     descartada; (b) DEPOIS de enviar a capa, reportState() e chamado de
+     novo (com atraso p/ a ponte nativa decodificar primeiro), entao o
+     servico remonta a notificacao/MediaSession JA COM a arte — e o
+     proprio servico tambem se atualiza ao receber a arte (v7 nativo). */
+  try{
+    if(!window.AndroidPlayer||!window.AndroidPlayer.onCover)return;
+    var tr=curTrack();
+    if(!tr||(!tr.customCoverUrl&&!tr.coverUrl)){ AndroidPlayer.onCover(''); setTimeout(reportState,80); return; }
+    var src=coverOf(tr);
+    if(!src||src.indexOf('data:image/svg+xml')===0){ AndroidPlayer.onCover(''); setTimeout(reportState,80); return; }
+    var img=new Image();
+    img.onload=function(){
+      try{
+        var data=encodeCover(img,512,0.8);
+        if(data&&data.length>600000)data=encodeCover(img,384,0.72)||data;
+        if(data&&data.length>600000)data=encodeCover(img,256,0.7)||data;
+        if(data)AndroidPlayer.onCover(data); else AndroidPlayer.onCover('');
+      }catch(e){ try{AndroidPlayer.onCover('')}catch(e2){} }
+      setTimeout(reportState,120);
+    };
+    img.onerror=function(){ try{AndroidPlayer.onCover('')}catch(e){} setTimeout(reportState,80); };
+    img.src=src;
+  }catch(e){}
+}
+var tracks=[]; /* v2: sem faixas de exemplo — a playlist começa vazia. */
+var order=[];
+var cur=-1, playing=false, shuffle=false, repeatMode=0; /*0 off 1 all 2 one*/
+var sessionOn=false; /* v4: sessão de reprodução ativa (faixa carregada) — fica viva mesmo pausada */
+var ducked=false; /* v4: volume reduzido por foco de áudio (ex.: navegação falando) */
+var favs={}, elapsed=0, speed=1, sleepAt=null, sleepEndOfTrack=false;
+var actx=null, master=null, analyser=null, filterNode=null, schedTimer=null, step=0, nextNoteTime=0;
+var fileMode=false;
+var bgAllowed=true; /* v6: 2º plano permitido? (1ª permissão da 1ª abertura; sem ponte nativa não trava) */
+var audioEl=$('fileAudio');
+var playSeq=0; /* v11: cada play() ganha um número — retry de uma faixa já trocada não pode tocar */
+var internalPause=false; /* v11: pausa interna da troca de faixa (não é pausa do usuário nem do sistema) */
+
+function fmt(s){ if(s==null||!isFinite(s)||s<0)return '0:00'; /* v11: duração NaN/Infinito (MP3 VBR) mostrava "NaN:NaN" */
+  s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+/* v8: tamanho do arquivo (p/ a tela de compartilhar) e data em dia/mês/ano */
+function fmtSize(bytes){
+  if(bytes==null||isNaN(bytes))return '—';
+  if(bytes>=1048576)return (bytes/1048576).toFixed(1).replace('.',',')+' MB';
+  if(bytes>=1024)return Math.round(bytes/1024)+' KB';
+  return bytes+' B';
+}
+function fmtDateBR(d){
+  var dd=('0'+d.getDate()).slice(-2), mm=('0'+(d.getMonth()+1)).slice(-2);
+  return dd+'/'+mm+'/'+d.getFullYear();
+}
+function curTrack(){return (cur>=0&&order.length)?tracks[order[cur]]:null}
+function curDur(){return fileMode&&audioEl.duration&&isFinite(audioEl.duration)?audioEl.duration:(curTrack()?curTrack().dur:0)} /* v11: duração Infinito quebrava a barra de progresso */
+
+function ensureAudio(){
+  if(actx) return;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){ actx=null; return; } /* v11: sem AudioContext o áudio toca direto, sem travar */
+  try{ actx=new AC(); }catch(e){ actx=null; return; }
+  master=actx.createGain(); master.gain.value=$('vol').value/100;
+  filterNode=actx.createBiquadFilter(); filterNode.type='lowpass'; filterNode.frequency.value=18000;
+  applyEQ($('eqSel').value); /* v22: equalizador salvo vale desde a primeira reproducao */
+  analyser=actx.createAnalyser(); analyser.fftSize=512; analyser.smoothingTimeConstant=0.55; /* v28: mais resolucao p/ o visualizador equilibrado */
+  filterNode.connect(master); master.connect(analyser); analyser.connect(actx.destination);
+  try{
+    var src=actx.createMediaElementSource(audioEl);
+    src.connect(filterNode);
+  }catch(e){/* file audio plays direct if routing unavailable */}
+  drawViz();
+}
+function applyEQ(name){
+  if(!filterNode) return;
+  var presets={normal:{t:'lowpass',f:18000,g:0},grave:{t:'lowshelf',f:300,g:12},agudo:{t:'highshelf',f:3200,g:10},pop:{t:'peaking',f:900,g:6},rock:{t:'peaking',f:250,g:8},jazz:{t:'lowshelf',f:500,g:5}};
+  var p=presets[name]||presets.normal;
+  filterNode.type=p.t; filterNode.frequency.value=p.f; if(filterNode.gain)filterNode.gain.value=p.g;
+}
+
+/* --- synth scheduler --- */
+function playNote(freq,time,dur,wave,vol){
+  var o=actx.createOscillator(), g=actx.createGain();
+  o.type=wave; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,time);
+  g.gain.exponentialRampToValueAtTime(vol,time+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+dur);
+  o.connect(g); g.connect(filterNode);
+  o.start(time); o.stop(time+dur+0.05);
+}
+function scheduler(){
+  var t=curTrack(); if(!t||!t.melody||!t.melody.length)return; var spb=60/t.bpm/2; /* eighth notes */
+  while(nextNoteTime<actx.currentTime+0.15){
+    var idx=step%t.melody.length, m=t.melody[idx];
+    if(m) playNote(midi(m),nextNoteTime,spb*0.92,t.wave,0.20);
+    if(step%2===0){var b=t.bass[(step/2)%t.bass.length]; if(b) playNote(midi(b),nextNoteTime,spb*1.8,'sine',0.30);}
+    if(step%4===2){ /* soft hat */
+      var buf=actx.createBuffer(1,actx.sampleRate*0.03,actx.sampleRate), d=buf.getChannelData(0);
+      for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+      var src=actx.createBufferSource(),g=actx.createGain(); src.buffer=buf; g.gain.value=0.05;
+      src.connect(g); g.connect(filterNode); src.start(nextNoteTime);
+    }
+    nextNoteTime+=spb/speed; step++;
+  }
+}
+function startSynth(){
+  if(!curTrack()||!curTrack().melody||!curTrack().melody.length)return;
+  ensureAudio(); if(!actx)return; /* v11: sem AudioContext não há sintetizador */
+  if(actx.state==='suspended')actx.resume();
+  step=Math.floor(elapsed/(60/curTrack().bpm/2));
+  nextNoteTime=actx.currentTime+0.06;
+  clearInterval(schedTimer); schedTimer=setInterval(scheduler,40); scheduler();
+}
+function stopSynth(){clearInterval(schedTimer)}
+
+/* v11: reflete o estado REAL do áudio nos botões, sem tocar no elemento.
+   Antes, setPlaying() mexia nos botões e no elemento em lugares diferentes,
+   e a tela podia ficar em "Tocando" com o áudio parado. */
+function syncPlayUI(){
+  $('playBtn').innerHTML=playing?ICON_PAUSE:ICON_PLAY;
+  $('playLabel').textContent=playing?'Pausar':'Tocar';
+  $('miniPlay').innerHTML=playing?ICON_PAUSE:ICON_PLAY;
+  $('miniState').textContent=playing?'Tocando agora':'Pausado';
+  $('coverWrap').classList.toggle('playing',playing);
+  if(curTrack())$('miniPlayer').classList.add('show');
+}
+/* v11: CAUSA do "pausa sozinho / precisa de dois toques": em loadTrack() o
+   play() era chamado logo depois de audioEl.load(), e no WebView do Android
+   esse play() pode ser rejeitado (AbortError) — o erro era engolido com
+   catch vazio e a tela ficava em "Tocando" sem som. O toque seguinte caía
+   no toggle e pausava em vez de tocar; só o terceiro toque tocava de verdade.
+   Agora o play() tem retry e, se falhar de vez, a tela volta para "Pausado"
+   e avisa — nunca mais fica presa em "Tocando" sem som. */
+function requestPlay(){
+  var mySeq=++playSeq;
+  function attempt(n){
+    if(mySeq!==playSeq||!playing)return;
+    var pr;
+    try{ pr=audioEl.play(); }catch(e){ pr=null; }
+    if(pr&&pr.catch){ pr.catch(function(){
+      if(mySeq!==playSeq||!playing)return;
+      if(n<10){ setTimeout(function(){attempt(n+1)},n<3?250:600); } /* v34: recomeco automatico em 2o plano pode precisar de mais tentativas */
+      else{
+        internalPause=false;
+        playing=false; syncPlayUI(); stopTick(); reportState(); saveResume();
+        showToast('Não foi possível tocar agora — toque na música de novo.');
+      }
+    }); }
+  }
+  attempt(0);
+}
+
+/* v28: repetir esta faixa usa o loop NATIVO do elemento de audio.
+   Antes, o fim da faixa dependia do evento 'ended' + seek p/ 0 + play()
+   manual — no WebView essa sequencia podia ser abortada/atrasada (seek
+   assincrono, play() rejeitado, evento 'pause' do estado ended chegando
+   depois) e a musica simplesmente parava depois de tocar uma vez.
+   Com audioEl.loop o proprio navegador repete a faixa sem parar, em
+   primeiro e segundo plano e com a tela apagada. O loop desliga quando
+   o timer "fim da faixa" esta armado, para o timer poder encerrar. */
+function applyRepeatLoop(){ try{ audioEl.loop=(repeatMode===2&&!sleepEndOfTrack); }catch(e){} }
+/* v28: recomeca a faixa atual do zero e toca (repetir tudo com uma
+   musica so, anterior na primeira faixa etc.) sem recarregar o src —
+   recarregar o mesmo blob fazia o play() falhar e a musica parar. */
+function restartCurrent(){
+  elapsed=0; step=0; sessionOn=true;
+  internalPause=true;
+  try{ audioEl.currentTime=0; }catch(e){}
+  $('seek').value=0; $('curTime').textContent='0:00';
+  setPlaying(true);
+  saveResume(); renderList(); reportState();
+}
+function setPlaying(on){
+  if(on&&(!curTrack()||!fileMode)){ showToast('Adicione músicas primeiro para tocar.'); return; }
+  playing=on;
+  if(on)sessionOn=true; /* v4: tocar (re)ativa a sessão — inclusive depois de voltar tudo */
+  if(on){
+    try{ ensureAudio(); }catch(e){}
+    try{ if(actx&&actx.state==='suspended'){ var rp=actx.resume(); if(rp&&rp.catch)rp.catch(function(){}); } }catch(e){}
+    audioEl.playbackRate=speed;
+    applyRepeatLoop(); /* v28 */
+    requestPlay();
+    if(!vizRunning)drawViz();
+    startTick();
+  }else{
+    playSeq++; /* invalida retries de play() pendentes */
+    internalPause=false;
+    try{ audioEl.pause(); }catch(e){}
+    stopTick();
+    try{ if(!vizRunning)drawViz(); }catch(e){} /* v28: barras descem suaves ate parar */
+  }
+  syncPlayUI();
+  showToast(on?('Tocando: '+curTrack().title):'Pausado');
+  saveResume(); /* v21 */
+  renderList(); reportState();
+}
+$('playBtn').addEventListener('click',function(){setPlaying(!playing)});
+$('miniPlay').addEventListener('click',function(){setPlaying(!playing)});
+/* v4: voltar tudo explícito — encerra a reprodução E fecha a barra de controles/notificação. */
+function stopPlayback(){
+  sessionOn=false;
+  elapsed=0;
+  if(playing)setPlaying(false);
+  if(fileMode){try{audioEl.currentTime=0}catch(e){}}
+  $('seek').value=0; $('curTime').textContent='0:00';
+  clearResume(); /* v21: parou de proposito — nao continua ao reabrir */
+  reportState();
+  showToast('Voltar tudo'); /* v25: a mensagem exibida é a mesma escrita no botão */
+}
+$('stopBtn').addEventListener('click',function(){stopPlayback()});
+
+function loadTrack(pos,autoplay){
+  if(!order.length){
+    cur=-1; playing=false; elapsed=0; step=0; sessionOn=false;
+    stopSynth(); try{audioEl.pause();}catch(e){}
+    $('nowTitle').textContent='Nenhuma música ainda';
+    $('nowArtist').textContent='Adicione suas músicas para começar a ouvir';
+    $('coverImg').src=PLACEHOLDER_COVER; $('miniCover').src=PLACEHOLDER_COVER; $('headCover').src=PLACEHOLDER_COVER; $('miniTitle').textContent='Universo Sonoro'; sendCoverArt();
+    $('durTime').textContent='0:00';
+    $('seek').value=0; $('curTime').textContent='0:00';
+    $('playBtn').innerHTML=ICON_PLAY; $('playLabel').textContent='Tocar'; $('miniPlay').innerHTML=ICON_PLAY;
+    $('coverWrap').classList.remove('playing'); $('miniPlayer').classList.remove('show');
+    renderList(); reportState(); return;
+  }
+  cur=((pos%order.length)+order.length)%order.length;
+  var t=curTrack(); elapsed=0; step=0; sessionOn=true;
+  fileMode=!!t.fileUrl;
+  stopSynth();
+  /* v11: a pausa da troca de faixa é interna — o listener de 'pause' ignora
+     ela, para não virar "Pausado" na tela no meio da troca. */
+  internalPause=true;
+  try{ audioEl.pause(); }catch(e){}
+  /* v11: sem audioEl.load() aqui — só trocar o src já basta, o play() carrega
+     sozinho; o load() era o outro lado da corrida que abortava o play(). */
+  /* v28: mesmo arquivo ja carregado (repetir tudo com 1 musica, tocar de
+     novo na mesma faixa): nao recarrega o src — so volta ao inicio.
+     Recarregar o mesmo blob abortava o play() e a musica parava. */
+  if(fileMode&&audioEl.src!==t.fileUrl){audioEl.src=t.fileUrl;}
+  /* v29: zera a posicao explicitamente na troca de faixa — assim o
+     estado enviado a notificacao ja nasce em 0:00, sem depender de
+     quando o WebView reseta o currentTime ao trocar o src. */
+  if(fileMode){try{audioEl.currentTime=0}catch(e){} lastKnownPos=0;}
+  applyRepeatLoop(); /* v28 */
+  $('nowTitle').textContent=t.title;
+  $('nowArtist').textContent=t.artist+' • '+t.genre+(t.album?' • '+t.album:'');
+  $('coverImg').src=coverOf(t);
+  $('miniCover').src=coverOf(t);
+  $('headCover').src=coverOf(t);
+  $('miniTitle').textContent=t.title;
+  sendCoverArt();
+  $('durTime').textContent=fmt(curDur());
+  $('seek').value=0; $('curTime').textContent='0:00';
+  if(autoplay) setPlaying(true); else {playing=false;$('playBtn').innerHTML=ICON_PLAY;$('playLabel').textContent='Tocar';$('miniPlay').innerHTML=ICON_PLAY;$('coverWrap').classList.remove('playing');}
+  saveResume(); /* v21: a faixa atual e a que volta ao reabrir */
+  renderList(); reportState();
+}
+function next(auto){
+  if(!order.length){showToast('A playlist está vazia — adicione músicas para tocar.');return}
+  /* v28: repetir esta faixa normalmente nem chega aqui (loop nativo);
+     este caminho e a reserva (ex.: timer de fim de faixa desarmado). */
+  if(auto&&repeatMode===2){restartCurrent();return}
+  if(shuffle&&order.length>1){var n;do{n=Math.floor(Math.random()*order.length)}while(n===cur);loadTrack(n,true);return}
+  if(auto&&repeatMode===0&&cur===order.length-1){
+    /* v28: fim da lista sem repetir — para e volta ao inicio da faixa,
+       para o proximo toque em Tocar recomecar limpo. */
+    elapsed=0; internalPause=true; try{audioEl.currentTime=0}catch(e){}
+    setPlaying(false); $('seek').value=0; $('curTime').textContent='0:00';
+    saveResume(); reportState(); return;
+  }
+  /* v28: repetir tudo com uma musica so (ou volta p/ a mesma faixa):
+     recomeca a mesma sem recarregar o arquivo. */
+  if(order.length===1){restartCurrent();return}
+  loadTrack(cur+1,true);
+}
+function prev(){
+  if(!order.length){showToast('A playlist está vazia — adicione músicas para tocar.');return}
+  if(elapsed>3||(fileMode&&audioEl.currentTime>3)){elapsed=0;if(fileMode)audioEl.currentTime=0;$('seek').value=0;$('curTime').textContent='0:00';saveResume();reportState();return}
+  if(order.length===1){restartCurrent();return} /* v28 */
+  loadTrack(cur-1,true);
+}
+$('nextBtn').addEventListener('click',function(){next(false);if(order.length)showToast('Próxima música');});
+$('prevBtn').addEventListener('click',function(){prev();if(order.length)showToast('Música anterior');});
+audioEl.addEventListener('ended',function(){
+  if(sleepEndOfTrack){sleepEndOfTrack=false;settings.timer='0';saveSettings();try{$('timerSel').value='0'}catch(e){}applyRepeatLoop();setPlaying(false);$('timerNote').textContent=' Timer: música encerrada no fim da faixa.';return} /* v34: timer e one-shot — nao fica armado p/ sempre */
+  /* v28: com repetir esta faixa o loop nativo cuida; se o 'ended'
+     mesmo assim disparar, recomeca na hora em vez de parar. */
+  next(true);
+});
+audioEl.addEventListener('loadedmetadata',function(){if(fileMode){$('durTime').textContent=fmt(audioEl.duration);reportState();}}); /* v31: duracao real vai p/ a notificacao assim que o metadata carrega — sem isso a linhazinha ficava congelada */
+audioEl.addEventListener('durationchange',function(){if(fileMode&&sessionOn)reportState();});
+/* v11: reconciliação com o estado REAL do elemento. Se o sistema pausar o
+   áudio por fora (foco de áudio, fone desconectado, interrupção), a tela
+   passa a mostrar "Pausado" de verdade — e o próximo toque toca, em vez
+   de pausar de novo. A pausa interna da troca de faixa é ignorada. */
+audioEl.addEventListener('playing',function(){ internalPause=false; applyRepeatLoop(); /* v34 */ if(!playing){ playing=true; syncPlayUI(); saveResume(); } reportState(); }); /* v31: sempre sincroniza ao (re)comecar a tocar */
+audioEl.addEventListener('play',function(){ internalPause=false; });
+audioEl.addEventListener('pause',function(){
+  if(internalPause)return;
+  if(audioEl.ended)return;
+  /* v34: 'pause' colado no fim da faixa com repetir-esta-faixa ligado e
+     artefato da virada do loop no WebView, nao pausa do usuario. Se
+     fosse tratado como pausa, playing=false matava o loop e a
+     notificacao. Ignora e garante que continua tocando. */
+  if(playing&&repeatMode===2&&!sleepEndOfTrack&&fileMode){
+    var _d=curDur();
+    if(_d>0&&(audioEl.currentTime||0)>=_d-0.6){ applyRepeatLoop(); if(audioEl.paused){try{audioEl.currentTime=0}catch(e){} requestPlay();} reportState(); return; }
+  } /* v28: 'pause' do fim da faixa nao e pausa do usuario — quem decide e o 'ended'/loop */
+  if(playing){ playing=false; syncPlayUI(); stopTick(); reportState(); saveResume(); }
+});
+/* v11: segurança — a pausa interna nunca fica presa: se o play() não vingar
+   em 5s, ela é liberada (o retry do requestPlay já desistiu nessa altura). */
+(function(){ var _lt=loadTrack; loadTrack=function(pos,autoplay){ setTimeout(function(){internalPause=false},5000); return _lt(pos,autoplay); }; })();
+
+/* v28: timer para dormir conferido tambem no timeupdate do audio, que
+   continua em segundo plano/tela apagada — o tick de 250ms pode ser
+   estrangulado com o app minimizado e o timer atrasava. */
+function checkSleepTimer(){
+  if(sleepAt&&Date.now()>=sleepAt){ setPlaying(false); sleepAt=null; $('timerSel').value='0'; settings.timer='0'; saveSettings(); $('timerNote').textContent=' Timer encerrado — boa noite!'; return true; }
+  return false;
+}
+/* v29: a posicao na notificacao/controles do sistema ficava presa no
+   fim da faixa depois que a musica recomecava. Causa: com o loop
+   nativo (repetir esta faixa) nenhum evento JS dispara na virada, e o
+   estado so era enviado ao servico em eventos discretos (tocar,
+   pausar, trocar de faixa) — o Android extrapolava a posicao antiga
+   com a velocidade e a linhazinha da notificacao ficava no fim
+   enquanto a musica ja tocava do inicio. Correcao: enquanto toca, a
+   posicao real e enviada ao servico a cada ~1s (ponte leve, so
+   PlaybackState, sem remontar a notificacao) e, se a posicao voltar
+   de repente (virada do loop/recomeco), o estado completo e enviado
+   na hora. O timeupdate continua em segundo plano/tela apagada. */
+var lastKnownPos=0, lastPosReport=0;
+audioEl.addEventListener('timeupdate',function(){
+  if(!playing)return;
+  checkSleepTimer();
+  if(!fileMode)return;
+  var pos=audioEl.currentTime||0;
+  var nowMs=Date.now();
+  /* v34: watchdog do repetir-esta-faixa. Se o loop nativo nao virar
+     (WebView em 2o plano/tela apagada), recomeca aqui em vez de parar
+     depois de tocar uma vez. Tambem mantem o AudioContext acordado:
+     suspenso, o som roteado por ele para mesmo com o elemento tocando. */
+  if(repeatMode===2&&!sleepEndOfTrack){
+    if(!audioEl.loop)applyRepeatLoop();
+    var _dur=curDur();
+    if(audioEl.ended||(_dur>0&&pos>=_dur-0.05&&audioEl.paused)){ restartCurrent(); return; }
+  }
+  if(actx&&actx.state==='suspended'){ try{ var _rp=actx.resume(); if(_rp&&_rp.catch)_rp.catch(function(){}); }catch(e){} }
+  if(lastKnownPos-pos>1.0){ /* virada do loop ou recomeco: sincroniza ja */
+    lastKnownPos=pos; lastPosReport=nowMs;
+    reportState();
+    return;
+  }
+  lastKnownPos=pos;
+  if(nowMs-lastPosReport>=500){ lastPosReport=nowMs; reportPosition(); } /* v31: 2x/s */
+});
+/* v29: qualquer busca (tela, fone, notificacao) sincroniza a posicao
+   exibida fora do app assim que o elemento confirma o novo ponto. */
+audioEl.addEventListener('seeked',function(){ lastKnownPos=audioEl.currentTime||0; if(sessionOn)reportState(); });
+/* progress tick: só agenda o próximo passo enquanto estiver tocando (sem polling em segundo plano) */
+var progTimer=null;
+function startTick(){ stopTick(); progTimer=setTimeout(tick,250); }
+function stopTick(){ if(progTimer){clearTimeout(progTimer); progTimer=null;} }
+function tick(){
+  progTimer=null;
+  if(!playing)return;
+  elapsed=audioEl.currentTime||0;
+  if(checkSleepTimer())return;
+  var d=curDur()||1;
+  $('seek').value=Math.round(elapsed/d*1000);
+  $('curTime').textContent=fmt(elapsed);
+  var nowMs=Date.now(); /* v21: guarda a posicao a cada ~1s */
+  if(nowMs-lastResumeSave>=1000){ lastResumeSave=nowMs; saveResume(); }
+  progTimer=setTimeout(tick,250);
+}
+$('seek').addEventListener('input',function(){
+  var d=curDur()||1; elapsed=this.value/1000*d;
+  $('curTime').textContent=fmt(elapsed);
+  if(fileMode)audioEl.currentTime=elapsed;
+});
+$('seek').addEventListener('change',function(){ reportState(); saveResume(); });
+function applyVolume(){ /* v4: volume base, reduzido a 30% quando ducked */
+  var base=parseInt($('vol').value,10)/100;
+  var v=ducked?base*0.3:base;
+  if(master)master.gain.value=v;
+  audioEl.volume=v;
+  $('volVal').textContent=Math.round(base*100)+'%';
+}
+function setDucked(on){ ducked=on; applyVolume(); }
+$('vol').addEventListener('input',function(){ applyVolume(); saveVolume(); });
+/* ============================================================
+   v21/v35: continuar de onde parou — ao fechar o app por completo
+   e reabrir, o player volta na mesma musica, no mesmo tempo e no
+   mesmo volume, mas sempre PAUSADO (v35): a musica nunca comeca
+   sozinha ao abrir, mesmo se estava tocando quando o app fechou.
+   Quem decide e o usuario, tocando em play. Nao precisa selecionar
+   a musica de novo. O estado fica no
+   localStorage (sobrevive ao fechamento total do app):
+   - us_resume: {id: localId da musica, pos: segundos, playing}
+   - us_volume: volume do controle (0-100)
+   A posicao e salva a cada ~1s enquanto toca e tambem ao pausar,
+   trocar de faixa, buscar (seek), ocultar a pagina
+   (visibilitychange) e fechar (pagehide) — um fechamento brusco
+   perde no maximo ~1s de posicao.
+   ============================================================ */
+var restoring=false; /* v21: durante a restauracao, nao sobrescreve o estado salvo */
+var lastResumeSave=0;
+function saveResume(){
+  if(restoring)return;
+  try{
+    var t=curTrack();
+    if(!t||t.localId==null||!fileMode)return;
+    var pos=audioEl.currentTime||0;
+    if(!isFinite(pos)||pos<0)pos=0;
+    localStorage.setItem('us_resume',JSON.stringify({id:t.localId,pos:pos,playing:!!playing}));
+  }catch(e){}
+}
+function clearResume(){ try{localStorage.removeItem('us_resume')}catch(e){} }
+function saveVolume(){ try{localStorage.setItem('us_volume',String(parseInt($('vol').value,10)||0))}catch(e){} }
+function restoreVolume(){
+  try{
+    var v=parseInt(localStorage.getItem('us_volume'),10);
+    if(!isNaN(v)&&v>=0&&v<=100){ $('vol').value=v; applyVolume(); }
+  }catch(e){}
+}
+/* v21/v35: restaura musica e tempo salvos, sempre PAUSADO — abrir o
+   app nunca inicia a reproducao sozinho (nem ao fim da splash, nem
+   pulando a splash). Retorna true se restaurou; false (sem estado
+   salvo ou musica apagada) = abertura normal. */
+function restoreResume(){
+  var st=null;
+  try{ st=JSON.parse(localStorage.getItem('us_resume')||'null'); }catch(e){ st=null; }
+  if(!st||st.id==null||!order.length)return false;
+  var ti=-1;
+  for(var i=0;i<tracks.length;i++){ if(tracks[i].localId===st.id){ti=i;break} }
+  if(ti<0){ clearResume(); return false; } /* musica nao existe mais: abre normal */
+  var posInOrder=order.indexOf(ti);
+  if(posInOrder<0)return false;
+  restoring=true;
+  loadTrack(posInOrder,false);
+  var pos=(typeof st.pos==='number'&&isFinite(st.pos)&&st.pos>0)?st.pos:0;
+  var dur=curDur();
+  if(dur>0&&pos>=dur-1)pos=0; /* parou no fim da faixa: recomeca dela */
+  elapsed=pos;
+  try{ audioEl.currentTime=pos; }catch(e){}
+  /* alguns aparelhos so aceitam o seek depois dos metadados */
+  var onMeta=function(){
+    audioEl.removeEventListener('loadedmetadata',onMeta);
+    if(curTrack()===tracks[ti]&&Math.abs((audioEl.currentTime||0)-pos)>1.5){
+      try{ audioEl.currentTime=pos; }catch(e){}
+      elapsed=pos;
+    }
+    $('curTime').textContent=fmt(elapsed);
+    var d=curDur()||1; $('seek').value=Math.round(elapsed/d*1000);
+    saveResume(); reportState(); /* v35: posicao restaurada confirmada, ainda pausado */
+  };
+  audioEl.addEventListener('loadedmetadata',onMeta);
+  $('curTime').textContent=fmt(pos);
+  var d0=curDur()||1; $('seek').value=Math.round(pos/d0*1000);
+  restoring=false;
+  /* v35: mesmo se estava tocando ao fechar (st.playing), abre pausado
+     na posicao salva, esperando o usuario tocar em play. Cancela
+     qualquer retry de play() pendente e garante o elemento pausado. */
+  playing=false; playSeq++; internalPause=false;
+  try{ audioEl.pause(); }catch(e){}
+  syncPlayUI(); reportState(); /* notificacao nasce pausada, na posicao salva */
+  saveResume(); /* grava playing:false — o estado salvo vira pausado */
+  return true;
+}
+document.addEventListener('visibilitychange',function(){ if(document.hidden)saveResume(); });
+window.addEventListener('pagehide',function(){ saveResume(); });
+restoreVolume(); /* v21: volume volta como estava ao fechar */
+/* ============================================================
+   v22: personalizacao automatica — toda configuracao ajustada
+   pelo usuario fica salva no localStorage (us_settings) e volta
+   igual na proxima abertura, mesmo fechando o app por completo:
+   aleatorio, repetir (loop), equalizador, velocidade, ordem da
+   playlist, timer para dormir, DEG/RAD e modo da calculadora.
+   (Volume e playlist ativa ja eram salvos: us_volume/us_active_pl.)
+   Salvamento imediato a cada ajuste e leitura unica na abertura:
+   armazenamento minusculo, sem trabalho em segundo plano e sem
+   gasto de bateria. Valor salvo invalido/corrompido = padrao.
+   ============================================================ */
+var settings={shuffle:false,repeat:0,eq:'normal',speed:1,sort:'album',timer:'0',deg:true,sci:false};
+function saveSettings(){ try{localStorage.setItem('us_settings',JSON.stringify(settings))}catch(e){} }
+function loadSettings(){
+  try{
+    var s=JSON.parse(localStorage.getItem('us_settings')||'null');
+    if(!s||typeof s!=='object')return;
+    if(typeof s.shuffle==='boolean')settings.shuffle=s.shuffle;
+    if(s.repeat===0||s.repeat===1||s.repeat===2)settings.repeat=s.repeat;
+    if(['normal','grave','agudo','pop','rock','jazz'].indexOf(s.eq)>=0)settings.eq=s.eq;
+    if([0.8,1,1.25,1.5].indexOf(s.speed)>=0)settings.speed=s.speed;
+    if(['album','az','genre','fav'].indexOf(s.sort)>=0)settings.sort=s.sort;
+    if(['0','5','10','15','30','fim'].indexOf(String(s.timer))>=0)settings.timer=String(s.timer);
+    if(typeof s.deg==='boolean')settings.deg=s.deg;
+    if(typeof s.sci==='boolean')settings.sci=s.sci;
+  }catch(e){}
+}
+function armTimer(value){
+  sleepAt=null; sleepEndOfTrack=false;
+  /* v28: loop nativo sincronizado ao fim do armar (ver applyRepeatLoop) */
+  if(value==='fim'){sleepEndOfTrack=true;$('timerNote').textContent=' A música para no fim desta faixa.';}
+  else if(+value>0){sleepAt=Date.now()+(+value)*60000;$('timerNote').textContent=' A música para em '+value+' min.';}
+  else {$('timerNote').textContent='';}
+  applyRepeatLoop(); /* v28 */
+}
+function applySort(value){
+  var curTi=order[cur];
+  if(value==='album')order=tracks.map(function(_,i){return i});
+  else if(value==='az')order=tracks.map(function(_,i){return i}).sort(function(a,b){return tracks[a].title.localeCompare(tracks[b].title)});
+  else if(value==='genre')order=tracks.map(function(_,i){return i}).sort(function(a,b){return tracks[a].genre.localeCompare(tracks[b].genre)});
+  else if(value==='fav')order=tracks.map(function(_,i){return i}).sort(function(a,b){return (favs[b]?1:0)-(favs[a]?1:0)});
+  cur=order.indexOf(curTi);
+}
+function restoreSettings(){
+  loadSettings();
+  setShuffle(settings.shuffle,true);
+  setRepeatMode(settings.repeat,true);
+  $('eqSel').value=settings.eq; applyEQ(settings.eq);
+  speed=settings.speed; $('speedSel').value=String(settings.speed);
+  $('sortSel').value=settings.sort;
+  /* v34: o timer para dormir NAO e rearmado ao abrir o app. Antes,
+     um "fim da faixa" salvo uma vez voltava armado em toda abertura,
+     desligava o loop nativo e a musica parava no fim da faixa mesmo
+     com repetir ligado. Timer so arma quando o usuario escolhe. */
+  settings.timer='0'; $('timerSel').value='0'; sleepAt=null; sleepEndOfTrack=false; saveSettings(); applyRepeatLoop();
+  degMode=settings.deg; $('degBtn').textContent=degMode?'DEG':'RAD'; $('degBtn').classList.toggle('active',degMode);
+  setMode(settings.sci);
+}
+function setShuffle(on,silent){ shuffle=on; settings.shuffle=on; saveSettings(); /* v22 */ $('shuffleBtn').classList.toggle('on',shuffle); if(!silent)showToast(shuffle?'Aleatório ligado: a ordem das músicas será embaralhada.':'Aleatório desligado: as músicas tocam em ordem.'); if(!silent)reportState(); }
+$('shuffleBtn').addEventListener('click',function(){setShuffle(!shuffle,false)});
+function setRepeatMode(m,silent){
+  repeatMode=((m%3)+3)%3; settings.repeat=repeatMode; saveSettings(); /* v22 */
+  /* v34: ligar "repetir esta faixa" cancela um timer "fim da faixa"
+     armado antes — senao o timer desligava o loop e a faixa parava. */
+  if(repeatMode===2&&sleepEndOfTrack){ sleepEndOfTrack=false; settings.timer='0'; saveSettings(); try{$('timerSel').value='0'}catch(e){} $('timerNote').textContent=''; }
+  applyRepeatLoop(); /* v28: loop nativo liga/desliga na hora */
+  $('repeatBtn').classList.toggle('on',repeatMode>0);
+  $('repeatBtn').innerHTML=repeatMode===2?ICON_REPEAT1:ICON_REPEAT;
+  $('repeatBtn').title=repeatMode===0?'Repetir: desligado':(repeatMode===1?'Repetir: tudo':'Repetir: esta faixa');
+  if(!silent)showToast(repeatMode===0?'Repetir desligado.':(repeatMode===1?'Repetir: vai tocar todas as músicas em sequência.':'Repetir: vai repetir só esta faixa.'));
+  if(!silent)reportState();
+}
+$('repeatBtn').addEventListener('click',function(){setRepeatMode(repeatMode+1,false)});
+$('eqSel').addEventListener('change',function(){ensureAudio();applyEQ(this.value);settings.eq=this.value;saveSettings();showToast('Equalizador: '+this.options[this.selectedIndex].text+'.')});
+$('speedSel').addEventListener('change',function(){speed=parseFloat(this.value);settings.speed=speed;saveSettings();if(fileMode)audioEl.playbackRate=speed;if(playing&&!fileMode){stopSynth();startSynth()}reportState();showToast('Velocidade: '+this.value+'×.')});
+$('timerSel').addEventListener('change',function(){
+  armTimer(this.value); settings.timer=this.value; saveSettings(); /* v22 */
+  showToast(this.value==='fim'?'Timer: a música para no fim desta faixa.':(+this.value>0?'Timer: a música para em '+this.value+' minutos.':'Timer para dormir desligado.'));
+});
+/* --- visualizer --- */
+/* v28: animacao das linhas coloridas refeita e equilibrada.
+   Problema antigo: as 48 barras liam os bins 0..75 do FFT em escala
+   linear — quase toda a energia da musica fica nos bins graves (lado
+   esquerdo subia) e os agudos (lado direito) quase nao se mexiam.
+   Agora:
+   - leitura em escala LOGARITMICA de frequencia (graves nao dominam);
+   - ganho crescente p/ os agudos + normalizacao pelo pico recente;
+   - espelhamento a partir do centro: os dois lados dancam juntos;
+   - onda organica viajante somada ao espectro real, com fase e ritmo
+     proprios por barra, para TODAS as barras se moverem de forma
+     fluida e sincronizada com a reproducao (mesmo em trechos calmos
+     ou se o analisador nao estiver disponivel);
+   - ataque rapido e queda suave por barra + pontinhos de pico que
+     descem devagar;
+   - pausa: as barras descem suaves ate a base e a animacao para;
+     tela oculta: para na hora (sem gastar bateria). */
+var viz=$('viz'), vctx=viz.getContext('2d'), vizData=new Uint8Array(256), vizRunning=false;
+var VIZ_BARS=40;
+var vizHeights=new Array(VIZ_BARS).fill(0);
+var vizPeaks=new Array(VIZ_BARS).fill(0);
+var vizPeakVel=new Array(VIZ_BARS).fill(0);
+var vizNorm=0.35; /* pico recente p/ normalizar (sobe rapido, desce devagar) */
+function vizResize(){
+  try{
+    var cw=viz.clientWidth||320, dpr=Math.min(2,window.devicePixelRatio||1);
+    var w=Math.round(cw*dpr), h=Math.round(64*dpr);
+    if(viz.width!==w||viz.height!==h){ viz.width=w; viz.height=h; }
+  }catch(e){}
+}
+function vizSpectrum(){
+  /* retorna VIZ_BARS/2 valores 0..1 (metade espelhada) do espectro real */
+  var half=VIZ_BARS/2, out=new Array(half).fill(0);
+  if(!analyser)return out;
+  try{ analyser.getByteFrequencyData(vizData); }catch(e){ return out; }
+  var bins=vizData.length; /* fftSize 512 -> 256 bins */
+  var minBin=1, maxBin=Math.min(bins-1,150); /* ate ~14 kHz */
+  var peak=0;
+  for(var i=0;i<half;i++){
+    var f0=i/half, f1=(i+1)/half;
+    var b0=Math.floor(minBin*Math.pow(maxBin/minBin,f0));
+    var b1=Math.max(b0+1,Math.floor(minBin*Math.pow(maxBin/minBin,f1)));
+    var sum=0,cnt=0;
+    for(var b=b0;b<b1&&b<bins;b++){ sum+=vizData[b]; cnt++; }
+    var v=cnt?(sum/cnt)/255:0;
+    v*=0.75+0.9*f0; /* ganho dos agudos: lado direito acompanha */
+    out[i]=v; if(v>peak)peak=v;
+  }
+  if(peak>vizNorm)vizNorm=peak; else vizNorm=Math.max(0.22,vizNorm*0.995);
+  for(var j=0;j<half;j++)out[j]=Math.min(1,out[j]/vizNorm);
+  return out;
+}
+function drawViz(){
+  if(document.hidden){ vizRunning=false; return; }
+  vizRunning=true;
+  vizResize();
+  var w=viz.width,h=viz.height;
+  var now=performance.now()/1000;
+  var spec=vizSpectrum();
+  var energy=0; for(var e=0;e<spec.length;e++)energy+=spec[e]; energy=spec.length?energy/spec.length:0;
+  var amp=playing?(0.45+0.55*Math.min(1,energy*1.6)):0; /* trecho calmo = onda menor, nunca morta */
+  var maxH=h-6, anyUp=false;
+  vctx.clearRect(0,0,w,h);
+  var bw=w/VIZ_BARS;
+  var grad=vctx.createLinearGradient(0,h,0,0);
+  grad.addColorStop(0,'#0ca678'); grad.addColorStop(0.55,'#12b5a5');
+  grad.addColorStop(0.8,'#e8590c'); grad.addColorStop(1,'#f08c00');
+  for(var i=0;i<VIZ_BARS;i++){
+    var dist=Math.abs(i-(VIZ_BARS-1)/2)/((VIZ_BARS-1)/2); /* 0 centro, 1 pontas */
+    var specIdx=Math.min(spec.length-1,Math.floor(dist*spec.length));
+    var target=0;
+    if(playing){
+      /* espectro espelhado + onda viajante organica por barra */
+      var wave=0.5+0.5*Math.sin(now*3.1+i*0.55)*Math.sin(now*1.7-i*0.23+1.3);
+      var wave2=0.5+0.5*Math.sin(now*5.3-i*0.9+dist*4.0);
+      target=Math.min(1,(spec[specIdx]*0.82+wave*0.30+wave2*0.16)*amp+0.06);
+      /* pontas um pouco menores, centro cheio — desenho equilibrado */
+      target*=1-0.22*dist*dist;
+    }
+    var cur=vizHeights[i];
+    /* ataque rapido, queda suave */
+    cur+= (target>cur)?(target-cur)*0.55:(target-cur)*0.12;
+    if(cur<0.004)cur=0;
+    vizHeights[i]=cur;
+    if(cur>0.01)anyUp=true;
+    /* pico com gravidade */
+    if(cur>=vizPeaks[i]){ vizPeaks[i]=cur; vizPeakVel[i]=0; }
+    else { vizPeakVel[i]+=0.0016; vizPeaks[i]=Math.max(cur,vizPeaks[i]-vizPeakVel[i]); }
+    var bh=Math.max(3,cur*maxH);
+    var x=i*bw+bw*0.18, barW=bw*0.64;
+    vctx.fillStyle=grad;
+    vctx.beginPath();
+    if(vctx.roundRect)vctx.roundRect(x,h-bh,barW,bh,Math.min(4,barW/2));else vctx.rect(x,h-bh,barW,bh);
+    vctx.fill();
+    if(vizPeaks[i]>0.03){
+      var py=h-Math.max(3,vizPeaks[i]*maxH)-3;
+      vctx.fillStyle=i%2?'#e8590c':'#0ca678';
+      vctx.beginPath();
+      if(vctx.roundRect)vctx.roundRect(x,py,barW,3,1.5);else vctx.rect(x,py,barW,3);
+      vctx.fill();
+    }
+  }
+  if(playing||anyUp){
+    requestAnimationFrame(drawViz); /* so anima tocando ou descendo */
+  }else{
+    /* pausado/parado e barras na base: encerra a animacao (bateria) */
+    vizRunning=false;
+    vizHeights.fill(0); vizPeaks.fill(0); vizPeakVel.fill(0);
+    vctx.clearRect(0,0,w,h);
+    vctx.fillStyle='rgba(12,166,120,.35)';
+    for(var k=0;k<VIZ_BARS;k++){
+      var kx=k*bw+bw*0.18;
+      vctx.beginPath();
+      if(vctx.roundRect)vctx.roundRect(kx,h-3,bw*0.64,3,1.5);else vctx.rect(kx,h-3,bw*0.64,3);
+      vctx.fill();
+    }
+  }
+}
+/* v6: se o 2º plano NÃO foi permitido, minimizar pausa a música e
+   fecha a sessão (nada de notificação/controles em 2º plano). */
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){
+    if(playing&&sessionOn)reportState(); /* v34: reancora posicao/duracao na notificacao ao minimizar */
+    if(playing&&!bgAllowed){ setPlaying(false); sessionOn=false; reportState(); showToast('Segundo plano não permitido: a música pausou ao minimizar. Ative em “Permissões do app”.'); }
+  } else if(!document.hidden&&playing&&!vizRunning)drawViz();
+});
+
+/* --- playlist --- */
+function renderList(){
+  var q=($('searchInput').value||'').toLowerCase();
+  var list=$('trackList'); list.textContent='';
+  /* v17: sem estado vazio — a lista fica limpa quando não há músicas;
+     adicionar é só pelo botão compacto "＋ Adicionar músicas". */
+  if(!tracks.length){ return; }
+  var visible=[];
+  order.forEach(function(ti,pos){
+    var t=tracks[ti]; if(!t)return;
+    if(!inActivePl(t))return;
+    if(q&&!(t.title+' '+t.genre+' '+t.artist).toLowerCase().includes(q))return;
+    visible.push({ti:ti,pos:pos});
+  });
+  if(!visible.length){
+    var p=document.createElement('p'); p.style.color='var(--muted)';
+    p.textContent=q?'Nenhuma música encontrada para essa busca.':'Nenhuma música nesta playlist ainda. Abra “Todas as músicas”, toque no botão de lista de uma música e inclua-a nesta playlist.';
+    list.appendChild(p); return;
+  }
+  visible.forEach(function(v){
+    var ti=v.ti,pos=v.pos,t=tracks[ti];
+    var row=document.createElement('div');
+    row.className='track'+(pos===cur?' playing':''); row.setAttribute('role','button'); row.tabIndex=0;
+    var img=document.createElement('img'); img.src=coverOf(t); img.alt='Capa de '+t.title;
+    var info=document.createElement('div'); info.className='t-info';
+    var b=document.createElement('b'); b.textContent=t.title;
+    var sp=document.createElement('span'); sp.textContent=t.genre+' • '+t.artist+(t.album?' • '+t.album:'');
+    info.appendChild(b); info.appendChild(sp);
+    var eq=document.createElement('span'); eq.className='eq-bars'; eq.innerHTML='<i></i><i></i><i></i>';
+    var dur=document.createElement('span'); dur.className='t-dur'; dur.textContent=fmt(t.dur);
+    var fav=document.createElement('button'); fav.className='fav'+(favs[ti]?' on':''); fav.setAttribute('aria-label',favs[ti]?'Remover dos favoritos':'Favoritar'); fav.innerHTML=favs[ti]?ICON_HEART:ICON_HEART_O;
+    fav.addEventListener('click',function(e){e.stopPropagation();favs[ti]=!favs[ti];showToast(favs[ti]?'Adicionada aos favoritos.':'Removida dos favoritos.');renderList()});
+    var plb=document.createElement('button'); plb.className='pl-add'; plb.setAttribute('aria-label','Adicionar à playlist'); plb.title='Adicionar à playlist'; plb.innerHTML=ICON_LIST_ADD;
+    plb.addEventListener('click',function(e){e.stopPropagation();openPlPicker(ti)});
+    var edb=document.createElement('button'); edb.className='pl-add'; edb.setAttribute('aria-label','Editar informações da música'); edb.title='Editar título, artista, estilo, álbum e capa'; edb.innerHTML=ICON_EDIT;
+    edb.addEventListener('click',function(e){e.stopPropagation();openEditSheet(ti)});
+    var meta=document.createElement('div'); meta.className='t-meta'; meta.appendChild(eq); meta.appendChild(dur);
+    var acts=document.createElement('div'); acts.className='t-actions'; acts.appendChild(fav); acts.appendChild(plb); acts.appendChild(edb);
+    if(t.fileBlob){
+      var shb=document.createElement('button'); shb.className='share-btn'; shb.innerHTML=ICON_SHARE; shb.setAttribute('aria-label','Compartilhar música'); shb.title='Compartilhar esta música (arquivo mp3) no whatsapp';
+      shb.addEventListener('click',function(e){e.stopPropagation();openShareSheet(ti)});
+      acts.appendChild(shb);
+    }
+    if(t.isLocal){
+      var del=document.createElement('button'); del.className='del-btn'; del.innerHTML=ICON_TRASH; del.setAttribute('aria-label','Remover música salva'); del.title='Remover das músicas salvas';
+      del.addEventListener('click',function(e){e.stopPropagation();removeLocalTrack(ti)});
+      acts.appendChild(del);
+    }
+    if(selMode){
+      var chk=document.createElement('button'); chk.type='button'; chk.className='sel-check'+(selSet[ti]?' on':''); chk.setAttribute('aria-label',selSet[ti]?'Desmarcar música':'Selecionar música'); chk.innerHTML=selSet[ti]?'✓':'';
+      chk.addEventListener('click',function(e){e.stopPropagation();toggleSel(ti)});
+      row.appendChild(chk);
+      if(selSet[ti])row.classList.add('sel');
+    }
+    row.appendChild(img); row.appendChild(info); row.appendChild(meta); row.appendChild(acts);
+    var lpTimer=null, lpFired=false;
+    row.addEventListener('touchstart',function(){ if(selMode)return; lpTimer=setTimeout(function(){ lpFired=true; enterSelMode(); selSet[ti]=true; updateSelBar(); renderList(); setTimeout(function(){lpFired=false;},1000); },550); },{passive:true});
+    row.addEventListener('touchend',function(){ if(lpTimer){clearTimeout(lpTimer); lpTimer=null;} });
+    row.addEventListener('touchmove',function(){ if(lpTimer){clearTimeout(lpTimer); lpTimer=null;} });
+    row.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+    row.addEventListener('click',function(){ if(lpFired){lpFired=false;return;} if(selMode){toggleSel(ti);return;} if(pos===cur){setPlaying(audioEl.paused)}else loadTrack(pos,true); }); /* v11: toca/pausa pelo estado REAL do áudio — um toque só, sempre */
+    list.appendChild(row);
+  });
+}
+/* --- v14: seleção múltipla de músicas ---
+   Botão "Selecionar" ou toque longo numa faixa entra no modo de
+   seleção: tocar numa faixa marca/desmarca. A barra mostra quantas
+   foram marcadas e o tamanho total, com "Tudo" (marca todas as
+   visíveis), "Compartilhar" (envia todas de uma vez só no WhatsApp)
+   e "Excluir" (apaga todas direto, sem nenhuma confirmação). */
+var selMode=false, selSet={};
+function selTis(){ return Object.keys(selSet).map(function(k){return +k;}).filter(function(ti){return tracks[ti];}); }
+function getVisibleTis(){
+  var q=($('searchInput').value||'').toLowerCase(); var out=[];
+  order.forEach(function(ti){ var t=tracks[ti]; if(!t)return; if(!inActivePl(t))return; if(q&&!(t.title+' '+t.genre+' '+t.artist).toLowerCase().includes(q))return; out.push(ti); });
+  return out;
+}
+function updateSelBar(){
+  var bar=$('selBar'); if(!bar)return;
+  bar.hidden=!selMode;
+  var tl=$('trackList'); if(tl)tl.classList.toggle('sel-mode',selMode);
+  var btn=$('selModeBtn'); if(btn)btn.textContent=selMode?'Cancelar seleção':'Selecionar';
+  var tis=selTis();
+  var totalSize=tis.reduce(function(s,ti){return s+(tracks[ti].fileBlob?tracks[ti].fileBlob.size:0);},0);
+  var shareable=tis.filter(function(ti){return tracks[ti].fileBlob;}).length;
+  var deletable=tis.filter(function(ti){return tracks[ti].isLocal;}).length;
+  $('selCount').textContent=tis.length?tis.length+' selecionada(s) • '+fmtSize(totalSize):'Nenhuma música selecionada';
+  $('selAllBtn').disabled=!selMode; /* v19: "Tudo" desativado fora do modo de seleção */
+  $('selShareBtn').disabled=!shareable;
+  $('selDeleteBtn').disabled=!deletable;
+}
+function enterSelMode(){ if(selMode)return; selMode=true; selSet={}; updateSelBar(); renderList(); }
+function exitSelMode(){ if(!selMode)return; selMode=false; selSet={}; updateSelBar(); renderList(); }
+function toggleSel(ti){ if(selSet[ti])delete selSet[ti]; else selSet[ti]=true; updateSelBar(); renderList(); }
+function selectAllVisible(){
+  if(!selMode)return; /* v19: "Tudo" só funciona depois de tocar em "Selecionar" (modo de seleção) */
+  var vis=getVisibleTis();
+  var allSel=vis.length&&vis.every(function(ti){return selSet[ti];});
+  vis.forEach(function(ti){ if(allSel)delete selSet[ti]; else selSet[ti]=true; });
+  updateSelBar(); renderList();
+}
+function removeLocalTrackSilent(ti){
+  var t=tracks[ti]; if(!t||!t.isLocal)return;
+  dbDeleteSong(t.localId);
+  if(t.localId!=null)plRemoveSong(t.localId);
+  if(t.fileUrl)try{URL.revokeObjectURL(t.fileUrl)}catch(e){}
+  if(t.coverUrl)try{URL.revokeObjectURL(t.coverUrl)}catch(e){}
+  if(t.customCoverUrl)try{URL.revokeObjectURL(t.customCoverUrl)}catch(e){}
+  tracks.splice(ti,1);
+  order=order.map(function(x){return x===ti?-1:(x>ti?x-1:x)}).filter(function(x){return x>=0});
+  var nf={};
+  Object.keys(favs).forEach(function(k){ var i=+k; if(i===ti)return; nf[i>ti?i-1:i]=favs[k]; });
+  favs=nf;
+}
+function deleteSelected(){
+  var tis=selTis().filter(function(ti){return tracks[ti]&&tracks[ti].isLocal;});
+  if(!tis.length){ showToast('Nenhuma música selecionada pode ser apagada.'); return; }
+  /* v18: sem diálogo de confirmação — excluir apaga direto as
+     selecionadas (o confirm() nativo mostrava a caixa feia
+     "A página em file:// diz: Excluir ...? Não dá para desfazer."). */
+  tis.sort(function(a,b){return b-a;});
+  var curTi=(cur>=0&&order[cur]!=null)?order[cur]:-1;
+  var curDeleted=tis.indexOf(curTi)>=0;
+  tis.forEach(function(ti){ removeLocalTrackSilent(ti); });
+  if(!order.length){ cur=-1; loadTrack(-1,false); }
+  else { cur=Math.min(cur,order.length-1); if(curDeleted)loadTrack(cur,false); }
+  var n=tis.length;
+  exitSelMode();
+}
+$('selModeBtn').addEventListener('click',function(){ if(selMode)exitSelMode(); else enterSelMode(); });
+$('selAllBtn').addEventListener('click',selectAllVisible);
+$('selShareBtn').addEventListener('click',openMultiShareSheet);
+$('selDeleteBtn').addEventListener('click',deleteSelected);
+$('selCancelBtn').addEventListener('click',exitSelMode);
+updateSelBar(); /* v19: estado inicial consistente — barra escondida e "Tudo" desativado antes de "Selecionar" */
+window.__usTest={enterSelMode:enterSelMode,exitSelMode:exitSelMode,toggleSel:toggleSel,selectAllVisible:selectAllVisible,deleteSelected:deleteSelected,openMultiShareSheet:openMultiShareSheet,shareSelectedToApp:shareSelectedToApp,getSelTis:selTis,isSelMode:function(){return selMode;},getTracks:function(){return tracks;},uploadOneFile:uploadOneFile};
+$('searchInput').addEventListener('input',renderList);
+$('sortSel').addEventListener('change',function(){
+  settings.sort=this.value; saveSettings(); /* v22 */
+  applySort(this.value); renderList();
+});
+
+/* --- Biblioteca local (IndexedDB) ---
+   As músicas ficam guardadas no armazenamento do próprio app, neste
+   aparelho. Ao reabrir, voltam para a playlist. Elas nunca são enviadas
+   para nenhum servidor. Se o usuário limpar os dados do app ou trocar
+   de aparelho, precisa adicionar os arquivos de novo. */
+var DB_NAME='universo-sonoro-biblioteca', DB_STORE='musicas';
+function openDB(){
+  return new Promise(function(res,rej){
+    if(!('indexedDB' in window)){rej(new Error('sem IndexedDB'));return}
+    var req=indexedDB.open(DB_NAME,2);
+    req.onupgradeneeded=function(){var db=req.result; if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:'id',autoIncrement:true}); if(!db.objectStoreNames.contains('playlists'))db.createObjectStore('playlists',{keyPath:'id',autoIncrement:true});};
+    req.onsuccess=function(){res(req.result)}; req.onerror=function(){rej(req.error)};
+  });
+}
+function dbSaveSong(file,coverBlob){
+  return openDB().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(DB_STORE,'readwrite');
+      var req=tx.objectStore(DB_STORE).add({name:file.name,type:file.type||'audio/mpeg',blob:file,coverBlob:coverBlob||null,addedAt:Date.now()});
+      req.onsuccess=function(){res(req.result)}; req.onerror=function(){rej(req.error)};
+    });
+  });
+}
+function dbUpdateSongCover(id,coverBlob){
+  if(id==null||!coverBlob)return Promise.resolve();
+  return openDB().then(function(db){
+    return new Promise(function(res){
+      var st=db.transaction(DB_STORE,'readwrite').objectStore(DB_STORE);
+      var g=st.get(id);
+      g.onsuccess=function(){var rec=g.result;if(rec){rec.coverBlob=coverBlob;st.put(rec)}res()};
+      g.onerror=function(){res()};
+    });
+  }).catch(function(){});
+}
+function dbUpdateSong(id,patch){
+  if(id==null||!patch)return Promise.resolve();
+  return openDB().then(function(db){
+    return new Promise(function(res){
+      var st=db.transaction(DB_STORE,'readwrite').objectStore(DB_STORE);
+      var g=st.get(id);
+      g.onsuccess=function(){var rec=g.result;if(rec){for(var k in patch)rec[k]=patch[k];st.put(rec)}res()};
+      g.onerror=function(){res()};
+    });
+  }).catch(function(){});
+}
+function dbGetAllSongs(){
+  return openDB().then(function(db){
+    return new Promise(function(res,rej){
+      var req=db.transaction(DB_STORE,'readonly').objectStore(DB_STORE).getAll();
+      req.onsuccess=function(){res(req.result||[])}; req.onerror=function(){rej(req.error)};
+    });
+  }).catch(function(){return[]});
+}
+function dbDeleteSong(id){
+  if(id==null)return Promise.resolve();
+  return openDB().then(function(db){
+    return new Promise(function(res){var tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).delete(id);tx.oncomplete=res;tx.onerror=res});
+  }).catch(function(){});
+}
+function dbClearSongs(){
+  return openDB().then(function(db){
+    return new Promise(function(res){var tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).clear();tx.oncomplete=res;tx.onerror=res});
+  }).catch(function(){});
+}
+function countLocal(){return tracks.filter(function(t){return t.isLocal}).length}
+function updateLibStatus(msg){ /* v2.1: sem banner de salvamento automático; o app apenas guarda as músicas. */ }
+function probeDuration(url,track){
+  try{var a=new Audio();a.preload='metadata';a.src=url;a.addEventListener('loadedmetadata',function(){if(isFinite(a.duration)&&a.duration>0){track.dur=Math.round(a.duration);if(curTrack()===track)$('durTime').textContent=fmt(track.dur);renderList()}})}catch(e){}
+}
+function addLocalTrack(name,blob,dbId,cover,silent,metaTitle,metaArtist,metaAlbum){
+  var url=URL.createObjectURL(blob);
+  var t={title:metaTitle||name.replace(/\.[^.]+$/,''),artist:metaArtist||'Minha biblioteca',genre:'Música local',album:metaAlbum||'',customCoverUrl:null,customCoverBlob:null,coverSrc:(cover&&cover.url)||PLACEHOLDER_COVER,coverUrl:(cover&&cover.url)||null,coverBlob:(cover&&cover.blob)||null,bpm:96,dur:180,wave:'sine',melody:[],bass:[],fileUrl:url,fileBlob:blob,fileName:name,isLocal:true,localId:dbId};
+  tracks.push(t); order.push(tracks.length-1);
+  probeDuration(url,t);
+  if(!silent){renderList();}
+  return t;
+}
+function removeLocalTrack(ti){
+  var t=tracks[ti]; if(!t||!t.isLocal)return;
+  var wasCur=(curTrack()===t);
+  dbDeleteSong(t.localId);
+  if(t.localId!=null)plRemoveSong(t.localId);
+  if(t.fileUrl)try{URL.revokeObjectURL(t.fileUrl)}catch(e){}
+  if(t.coverUrl)try{URL.revokeObjectURL(t.coverUrl)}catch(e){}
+  if(t.customCoverUrl)try{URL.revokeObjectURL(t.customCoverUrl)}catch(e){}
+  tracks.splice(ti,1);
+  order=order.map(function(x){return x===ti?-1:(x>ti?x-1:x)}).filter(function(x){return x>=0});
+  var nf={}; /* v14: favoritos acompanham a nova posição das músicas */
+  Object.keys(favs).forEach(function(k){ var i=+k; if(i===ti)return; nf[i>ti?i-1:i]=favs[k]; });
+  favs=nf;
+  if(!order.length){cur=-1; loadTrack(-1,false); renderList(); return;}
+  cur=Math.min(cur,order.length-1);
+  if(wasCur)loadTrack(cur,false);
+  renderList();
+}
+/* --- add own files: lê a capa e os dados da própria música e guarda tudo --- */
+$('fileInput').addEventListener('change',function(){
+  var files=Array.prototype.slice.call(this.files||[]);
+  if(!files.length)return;
+  var saved=0,total=files.length,done=function(){
+    saved++; if(saved>=total){ if(cur<0&&order.length)loadTrack(0,false); renderList(); showToast(total+' música(s) adicionada(s).'); $('timerNote').textContent=' '+total+' música(s) adicionada(s).';}
+  };
+  files.forEach(function(f){
+    extractMeta(f).then(function(meta){
+      dbSaveSong(f,meta.cover?meta.cover.blob:null).then(function(id){addLocalTrack(f.name,f,id,meta.cover,true,meta.title,meta.artist,meta.album);done()}).catch(function(){addLocalTrack(f.name,f,null,meta.cover,true,meta.title,meta.artist,meta.album);done()});
+    });
+  });
+  this.value='';
+});
+/* restaurar músicas ao abrir o app (com a capa de cada uma) */
+dbGetAllSongs().then(function(items){
+  if(!items.length){renderList();return}
+  items.sort(function(a,b){return (a.addedAt||0)-(b.addedAt||0)});
+  items.forEach(function(it){
+    if(!it.blob)return;
+    var cover=null;
+    if(it.coverBlob){try{cover={url:URL.createObjectURL(it.coverBlob),blob:it.coverBlob}}catch(e){cover=null}}
+    var tr=addLocalTrack(it.name,it.blob,it.id,cover,true,it.title,it.artist,it.album);
+    if(it.genre)tr.genre=it.genre;
+    if(it.customCoverBlob){ try{ tr.customCoverUrl=URL.createObjectURL(it.customCoverBlob); tr.customCoverBlob=it.customCoverBlob; }catch(e){} }
+    if(!cover){ /* música guardada antes da v2.1: lê a capa do próprio arquivo agora */
+      extractMeta(it.blob).then(function(meta){
+        if(meta.cover&&tr){
+          if(tr.coverUrl)try{URL.revokeObjectURL(tr.coverUrl)}catch(e){}
+          tr.coverSrc=meta.cover.url; tr.coverUrl=meta.cover.url; tr.coverBlob=meta.cover.blob;
+          if(meta.title&&!it.title)tr.title=meta.title;
+          if(meta.artist&&!it.artist)tr.artist=meta.artist;
+          if(meta.album&&!it.album)tr.album=meta.album;
+          dbUpdateSongCover(it.id,meta.cover.blob);
+          renderList();
+          if(curTrack()===tr){$('coverImg').src=coverOf(tr);$('miniCover').src=coverOf(tr);$('headCover').src=coverOf(tr);$('nowTitle').textContent=tr.title;$('nowArtist').textContent=tr.artist+' • '+tr.genre+(tr.album?' • '+tr.album:'');$('miniTitle').textContent=tr.title;sendCoverArt()}
+        }
+      });
+    }
+  });
+  /* v22: ordem da playlist volta como o usuario deixou */
+  if(settings.sort!=='album')applySort(settings.sort);
+  /* v21/v35: volta para a musica/tempo de quando o app foi fechado,
+     pausado; sem estado salvo (ou musica apagada), abre como antes. */
+  if(cur<0&&order.length&&!restoreResume())loadTrack(0,false);
+  renderList();
+});
+$('addBtn').addEventListener('click',function(){ showToast('Escolha músicas de áudio do seu aparelho.'); $('fileInput').click(); });
+$('clearLibBtn').addEventListener('click',function(){
+  var locals=tracks.map(function(t,i){return t.isLocal?i:-1}).filter(function(i){return i>=0});
+  if(!locals.length){showToast('Nenhuma música para apagar.');return}
+  dbClearSongs();
+  locals.forEach(function(i){var tr=tracks[i]; if(tr.fileUrl)try{URL.revokeObjectURL(tr.fileUrl)}catch(e){} if(tr.coverUrl)try{URL.revokeObjectURL(tr.coverUrl)}catch(e){}});
+  tracks.length=0; order=[]; cur=-1; clearResume(); /* v21 */
+  playlists.forEach(function(pl){ pl.songIds=[]; dbPutPlaylist(pl); });
+  loadTrack(-1,false); renderList(); renderPlSelect();
+});
+/* keyboard: space handled in calc section guard */
+document.addEventListener('keydown',function(e){
+  if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.tagName!=='BUTTON'){
+    e.preventDefault(); setPlaying(!playing);
+  }
+  if(e.code==='ArrowRight'&&e.altKey)next(false);
+  if(e.code==='ArrowLeft'&&e.altKey)prev();
+});
+
+/* ============================================================
+   CALCULATOR — parser próprio (sem eval)
+   ============================================================ */
+var expr='', lastAns=0, memory=0, hasMem=false, degMode=true, justEval=false;
+function showCalc(){
+  $('calcExpr').textContent=expr;
+  $('calcDisplay').textContent=expr===''?'0':expr;
+  $('memVal').textContent=hasMem?('M = '+fmtNum(memory)):'';
+}
+function fmtNum(n){
+  if(typeof n!=='number'||isNaN(n))return 'Erro';
+  if(!isFinite(n))return '∞';
+  var r=Math.round(n*1e12)/1e12;
+  var s=String(r);
+  if(Math.abs(r)>=1e15||(Math.abs(r)<1e-10&&r!==0))s=r.toExponential(8);
+  return s;
+}
+function tokenize(str){
+  var toks=[],i=0;
+  while(i<str.length){
+    var c=str[i];
+    if(c===' '){i++;continue}
+    if(/[0-9.]/.test(c)){var num='';while(i<str.length&&/[0-9.]/.test(str[i]))num+=str[i++];if((num.match(/\./g)||[]).length>1)throw new Error('Número inválido');toks.push({t:'num',v:parseFloat(num)});continue} /* v11: "1.2.3" era truncado em silêncio para 1,2 */
+    if(/[a-zA-Zπ]/.test(c)){var name='';while(i<str.length&&/[a-zA-Z]/.test(str[i]))name+=str[i++];if(c==='π')name='pi';toks.push({t:'id',v:name});continue}
+    if('+-*/%^(),!'.includes(c)){toks.push({t:'op',v:c});i++;continue}
+    throw new Error('Símbolo inválido: '+c);
+  }
+  return toks;
+}
+function factorial(n){if(n<0||Math.floor(n)!==n)throw new Error('Fatorial inválido');var r=1;for(var i=2;i<=n;i++)r*=i;return r}
+function applyFn(name,x){
+  var d=degMode?Math.PI/180:1, inv=degMode?180/Math.PI:1;
+  switch(name){
+    case 'sin':return Math.sin(x*d); case 'cos':return Math.cos(x*d); case 'tan':return Math.tan(x*d);
+    case 'asin':return Math.asin(x)*inv; case 'acos':return Math.acos(x)*inv; case 'atan':return Math.atan(x)*inv;
+    case 'sinh':return Math.sinh(x); case 'cosh':return Math.cosh(x); case 'tanh':return Math.tanh(x);
+    case 'ln':return Math.log(x); case 'log':return Math.log10(x); case 'log2':return Math.log2(x);
+    case 'sqrt':return Math.sqrt(x); case 'cbrt':return Math.cbrt(x); case 'abs':return Math.abs(x); case 'exp':return Math.exp(x);
+  }
+  throw new Error('Função desconhecida: '+name);
+}
+function parseTokens(toks){
+  var pos=0;
+  function peek(){return toks[pos]} function eat(v){if(toks[pos]&&toks[pos].v===v){pos++;return true}return false}
+  function parseExpr(){var v=parseTerm();while(peek()&&(peek().v==='+'||peek().v==='-')){var op=toks[pos++].v;var r=parseTerm();v=op==='+'?v+r:v-r}return v}
+  function parseTerm(){var v=parsePower();while(peek()&&(peek().v==='*'||peek().v==='/'||peek().v==='%'||peek().v==='×'||peek().v==='÷')){var op=toks[pos++].v;var r=parsePower();v=op==='*'?v*r:op==='/'?v/r:v%r}return v}
+  function parsePower(){var base=parseUnary();if(peek()&&peek().v==='^'){pos++;var ex=parsePower();return Math.pow(base,ex)}return base}
+  function parseUnary(){if(peek()&&peek().v==='-'){pos++;return -parseUnary()}if(peek()&&peek().v==='+'){pos++;return parseUnary()}return parsePostfix()}
+  function parsePostfix(){var v=parsePrimary();while(peek()&&peek().v==='!'){pos++;v=factorial(v)}return v}
+  function parsePrimary(){
+    var tk=toks[pos++];
+    if(!tk)throw new Error('Expressão incompleta');
+    if(tk.t==='num')return tk.v;
+    if(tk.t==='id'){
+      if(tk.v==='pi')return Math.PI; if(tk.v==='e')return Math.E; if(tk.v==='ANS')return lastAns;
+      if(!eat('('))throw new Error('Falta ( após '+tk.v);
+      var arg=parseExpr(); if(!eat(')'))throw new Error('Falta )');
+      return applyFn(tk.v,arg);
+    }
+    if(tk.v==='('){var v=parseExpr();if(!eat(')'))throw new Error('Falta )');return v}
+    throw new Error('Token inesperado');
+  }
+  var result=parseExpr();
+  if(pos<toks.length)throw new Error('Expressão inválida');
+  return result;
+}
+function evaluate(str){return parseTokens(tokenize(str.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-')))}
+
+function addHistory(e,r){
+  var ul=$('historyList');
+  if(ul.querySelector('.empty'))ul.innerHTML='';
+  var li=document.createElement('li');
+  li.innerHTML='<span></span><b></b>';
+  li.children[0].textContent=e+' ='; li.children[1].textContent=fmtNum(r);
+  li.title='Toque para reutilizar o resultado';
+  li.addEventListener('click',function(){expr=fmtNum(r).replace('∞','');justEval=false;showCalc()});
+  ul.prepend(li);
+  while(ul.children.length>20)ul.removeChild(ul.lastChild);
+}
+function calcEquals(){
+  if(!expr)return;
+  try{
+    var r=evaluate(expr);
+    addHistory(expr,r);
+    lastAns=r; expr=fmtNum(r); justEval=true; showCalc();
+  }catch(err){
+    $('calcDisplay').textContent='Erro';
+    $('calcExpr').textContent=err.message;
+    justEval=true; /* v11: depois de um erro, o próximo dígito começa conta nova */
+  }
+}
+function pressInsert(txt){
+  if(justEval&&/[0-9.(π]/.test(txt[0])&&!'+-*/%^'.includes(txt[0]))expr='';
+  justEval=false; expr+=txt; showCalc();
+}
+$('keys').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.num!==undefined){pressInsert(b.dataset.num);return}
+  if(b.dataset.op){justEval=false;expr+=b.dataset.op;showCalc();return}
+  if(b.dataset.fn){
+    var fn=b.dataset.fn;
+    if(fn==='pi')pressInsert('pi');
+    else if(fn==='e')pressInsert('e');
+    else if(fn==='sq'){pressInsert('^2')}
+    else if(fn==='pow'){justEval=false;expr+='^';showCalc()}
+    else if(fn==='fact'){justEval=false;expr+='!';showCalc()}
+    else if(fn==='inv'){pressInsert('1/(')}
+    else pressInsert(fn+'(');
+    return;
+  }
+  switch(b.dataset.act){
+    case 'clear':expr='';justEval=false;showCalc();break;
+    case 'clear-entry':expr=expr.replace(/[0-9.]+$/,'');showCalc();break;
+    case 'back':expr=expr.slice(0,-1);showCalc();break;
+    case 'paren-open':pressInsert('(');break;
+    case 'paren-close':pressInsert(')');break;
+    case 'percent':justEval=false;expr+='/100';showCalc();break;
+    case 'neg':
+      if(expr){try{expr=fmtNum(-evaluate(expr))}catch(_){expr='-('+expr+')'}showCalc()}
+      break;
+    case 'ans':pressInsert('ANS');break;
+    case 'equals':calcEquals();break;
+  }
+});
+document.querySelectorAll('[data-mem]').forEach(function(b){
+  b.addEventListener('click',function(){
+    var curVal=0; try{curVal=expr?evaluate(expr):0}catch(_){}
+    switch(b.dataset.mem){
+      case 'mc':memory=0;hasMem=false;break;
+      case 'mr':if(hasMem){expr=fmtNum(memory);justEval=false}break;
+      case 'mplus':memory+=curVal;hasMem=true;break;
+      case 'mminus':memory-=curVal;hasMem=true;break;
+      case 'ms':memory=curVal;hasMem=true;break;
+    }
+    showCalc();
+  });
+});
+$('degBtn').addEventListener('click',function(){
+  degMode=!degMode; this.textContent=degMode?'DEG':'RAD'; this.classList.toggle('active',degMode);
+  settings.deg=degMode; saveSettings(); /* v22 */
+});
+function setMode(sci){
+  settings.sci=sci; saveSettings(); /* v22 */
+  $('keys').classList.toggle('sci',sci);
+  $('modeBasic').classList.toggle('active',!sci);
+  $('modeSci').classList.toggle('active',sci);
+}
+$('modeBasic').addEventListener('click',function(){setMode(false)});
+$('modeSci').addEventListener('click',function(){setMode(true)});
+document.addEventListener('keydown',function(e){
+  if(!$('view-calc').classList.contains('active')&&window.innerWidth<960)return;
+  var ae=document.activeElement; /* v11: activeElement pode ser nulo em alguns WebViews */
+  if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;
+  if(/^[0-9.]$/.test(e.key))pressInsert(e.key);
+  else if('+-*/%^()'.includes(e.key)){justEval=false;expr+=e.key;showCalc()}
+  else if(e.key==='Enter'||e.key==='='){e.preventDefault();calcEquals()}
+  else if(e.key==='Backspace'){expr=expr.slice(0,-1);showCalc()}
+  else if(e.key==='Escape'){expr='';showCalc()}
+});
+showCalc();
+
+/* v2: PWA/instalação removidos — o app é o APK. */
+
+/* ============================================================
+   V2 — toast, ícones SVG, playlists, ponte nativa (AndroidPlayer)
+   ============================================================ */
+var ICON_PLAY='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+var ICON_PAUSE='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+var ICON_REPEAT='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/></svg>';
+var ICON_REPEAT1='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/><text x="10.5" y="15" font-size="8" fill="currentColor" stroke="none" font-weight="bold">1</text></svg>';
+var ICON_HEART='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+var ICON_HEART_O='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+var ICON_TRASH='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>';
+var ICON_LIST_ADD='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
+var ICON_EDIT='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+var ICON_SHARE='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4.2M8.6 13.4l6.8 4.2"/></svg>';
+var toastTimer=null;
+function showToast(msg){ var el=$('toast'); if(!el)return; el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.classList.remove('show')},2600); }
+function reportState(){ updateWebMediaSession(); try{ if(window.AndroidPlayer&&window.AndroidPlayer.onState){ var tr=curTrack(); AndroidPlayer.onState(tr?tr.title:'Universo Sonoro', tr?tr.artist:'', !!playing, !!sessionOn, tr?(tr.album||''):'', Math.round((fileMode?(audioEl.currentTime||0):elapsed)*1000), Math.round(curDur()*1000), shuffle?1:0, repeatMode, speed||1); } }catch(e){} } /* v25: velocidade vai junto p/ a posição no Bluetooth/sistema ficar certa */
+/* v29: envio leve so da posicao (a cada ~1s enquanto toca) p/ a
+   linhazinha da notificacao/tela de bloqueio/Bluetooth acompanhar a
+   musica de verdade, inclusive depois da virada do loop. Nao remonta
+   notificacao nem metadados — so atualiza o PlaybackState nativo e a
+   posicao da MediaSession web. */
+function reportPosition(){
+  try{ if(window.AndroidPlayer&&window.AndroidPlayer.onPosition){ AndroidPlayer.onPosition(Math.round((fileMode?(audioEl.currentTime||0):elapsed)*1000), !!playing, speed||1); } }catch(e){}
+}
+/* v25: busca absoluta/relativa p/ comandos do Bluetooth e do sistema
+   (seek, avançar e voltar do fone). Sem mudar o comportamento na tela. */
+function seekToSec(sec){
+  if(!fileMode||!curTrack()||isNaN(sec))return;
+  var dur=curDur()||0;
+  var target=Math.max(0, dur>0?Math.min(sec,Math.max(0,dur-0.3)):sec); /* v28: nao busca no fim exato (disparava 'ended' e trocava de faixa sozinho) */
+  try{ audioEl.currentTime=target; }catch(e){}
+  elapsed=target;
+  $('curTime').textContent=fmt(elapsed);
+  $('seek').value=Math.round(elapsed/(dur||1)*1000);
+  reportState(); saveResume();
+}
+function seekBySec(delta){
+  if(!fileMode||!curTrack())return;
+  seekToSec((audioEl.currentTime||0)+delta);
+}
+window.__nativeCmd=function(cmd){
+  if(cmd==='play'){ if(curTrack()&&!playing)setPlaying(true); }
+  else if(cmd==='pause'){ if(playing)setPlaying(false); }
+  else if(cmd==='toggle'){ if(curTrack())setPlaying(!playing); }
+  else if(cmd==='next'){ next(false); }
+  else if(cmd==='prev'){ prev(); }
+  else if(cmd==='stop'){ stopPlayback(); }
+  else if(cmd.indexOf('seek:')===0){ var ms=parseInt(cmd.slice(5),10); if(!isNaN(ms)&&fileMode&&curTrack()){ seekToSec(ms/1000); } }
+  else if(cmd==='ff'){ seekBySec(10); } /* v25: avançar (botão do fone Bluetooth) */
+  else if(cmd==='rw'){ seekBySec(-10); } /* v25: voltar (botão do fone Bluetooth) */
+  else if(cmd.indexOf('shuffle:')===0){ var sv=cmd.slice(8); setShuffle(sv==='toggle'?!shuffle:(sv==='1'),true); reportState(); }
+  else if(cmd.indexOf('repeat:')===0){ var rv=cmd.slice(7); setRepeatMode(rv==='cycle'?repeatMode+1:(parseInt(rv,10)||0),true); reportState(); }
+  else if(cmd==='duck'){ setDucked(true); }
+  else if(cmd==='unduck'){ setDucked(false); }
+};
+/* --- playlists ilimitadas (IndexedDB, store 'playlists') --- */
+var PL_STORE='playlists';
+var playlists=[]; var activePlId='all';
+function dbGetPlaylists(){ return openDB().then(function(db){ return new Promise(function(res){ var req=db.transaction(PL_STORE,'readonly').objectStore(PL_STORE).getAll(); req.onsuccess=function(){res(req.result||[])}; req.onerror=function(){res([])}; }); }).catch(function(){return[]}); }
+function dbPutPlaylist(pl){ return openDB().then(function(db){ return new Promise(function(res){ var tx=db.transaction(PL_STORE,'readwrite'); var req=tx.objectStore(PL_STORE).put(pl); req.onsuccess=function(){ if(req.result!=null)pl.id=req.result; res(pl); }; req.onerror=function(){res(pl)}; }); }); }
+function dbDelPlaylist(id){ return openDB().then(function(db){ return new Promise(function(res){ var tx=db.transaction(PL_STORE,'readwrite'); tx.objectStore(PL_STORE).delete(id); tx.oncomplete=res; tx.onerror=res; }); }).catch(function(){}); }
+function loadPlaylists(){
+  try{ var saved=localStorage.getItem('us_active_pl'); if(saved)activePlId=saved; }catch(e){}
+  return dbGetPlaylists().then(function(list){ playlists=list||[]; renderPlSelect(); renderList(); });
+}
+function renderPlSelect(){
+  var sel=$('plSelect'); if(!sel)return;
+  sel.textContent='';
+  var o=document.createElement('option'); o.value='all'; o.textContent='Todas as músicas'; sel.appendChild(o);
+  playlists.forEach(function(pl){ var op=document.createElement('option'); op.value=String(pl.id); op.textContent=pl.name+' ('+((pl.songIds||[]).length)+')'; sel.appendChild(op); });
+  var exists=(activePlId==='all');
+  playlists.forEach(function(pl){ if(String(pl.id)===String(activePlId))exists=true; });
+  if(!exists)activePlId='all';
+  sel.value=String(activePlId);
+  var hint=$('plHint');
+  if(hint){
+    if(activePlId==='all'){ hint.textContent=tracks.length?('Você tem '+tracks.length+' música(s) no total. Crie playlists para organizar suas músicas.'):'Crie playlists para organizar suas músicas.'; }
+    else { var pl=null; playlists.forEach(function(p){ if(String(p.id)===String(activePlId))pl=p; }); hint.textContent=pl?('Playlist “'+pl.name+'” • '+((pl.songIds||[]).length)+' música(s). As músicas continuam em “Todas as músicas”.'):''; }
+  }
+}
+function inActivePl(tr){
+  if(activePlId==='all')return true;
+  var pl=null;
+  for(var i=0;i<playlists.length;i++){ if(String(playlists[i].id)===String(activePlId)){pl=playlists[i];break;} }
+  return !!pl&&(pl.songIds||[]).indexOf(tr.localId)>=0;
+}
+function plRemoveSong(localId){
+  var changed=false;
+  playlists.forEach(function(pl){ var ids=pl.songIds||[]; var i=ids.indexOf(localId); if(i>=0){ ids.splice(i,1); changed=true; dbPutPlaylist(pl); } });
+  if(changed)renderPlSelect();
+}
+var pickerTi=null;
+function openPlPicker(ti){
+  var tr=tracks[ti]; if(!tr)return; pickerTi=ti;
+  var ov=$('plPicker'), list=$('plPickerList');
+  $('plPickerSong').textContent=tr.title+' — '+tr.artist;
+  list.textContent='';
+  if(!playlists.length){
+    var p=document.createElement('p'); p.textContent='Você ainda não criou nenhuma playlist. Crie a primeira abaixo.'; list.appendChild(p);
+  }
+  playlists.forEach(function(pl){
+    var b=document.createElement('button'); b.type='button'; b.className='opt';
+    var has=(pl.songIds||[]).indexOf(tr.localId)>=0;
+    b.textContent=(has?'✓ ':'')+pl.name+' ('+(pl.songIds||[]).length+')';
+    b.addEventListener('click',function(){
+      pl.songIds=pl.songIds||[];
+      var i=pl.songIds.indexOf(tr.localId);
+      if(i>=0){ pl.songIds.splice(i,1); showToast('Removida da playlist “'+pl.name+'”.'); }
+      else { pl.songIds.push(tr.localId); showToast('Adicionada à playlist “'+pl.name+'”.'); }
+      dbPutPlaylist(pl).then(function(){ renderPlSelect(); renderList(); closePlPicker(); });
+    });
+    list.appendChild(b);
+  });
+  ov.hidden=false;
+}
+function closePlPicker(){ $('plPicker').hidden=true; pickerTi=null; }
+$('plPickerCancel').addEventListener('click',closePlPicker);
+$('plPicker').addEventListener('click',function(e){ if(e.target===$('plPicker'))closePlPicker(); });
+$('plPickerNew').addEventListener('click',function(){
+  var name=prompt('Nome da nova playlist:');
+  if(!name||!name.trim())return;
+  var pl={name:name.trim(),songIds:[]};
+  var tr=(pickerTi!=null)?tracks[pickerTi]:null;
+  dbPutPlaylist(pl).then(function(saved){
+    playlists.push(saved);
+    if(tr&&tr.localId!=null){ saved.songIds.push(tr.localId); dbPutPlaylist(saved); }
+    activePlId=String(saved.id); try{localStorage.setItem('us_active_pl',activePlId)}catch(e){}
+    renderPlSelect(); renderList(); closePlPicker();
+    showToast('Playlist “'+saved.name+'” criada'+(tr?' com esta música.':'.'));
+  });
+});
+$('plSelect').addEventListener('change',function(){
+  activePlId=this.value; try{localStorage.setItem('us_active_pl',activePlId)}catch(e){}
+  renderPlSelect(); renderList();
+  var pl=null; playlists.forEach(function(p){ if(String(p.id)===String(activePlId))pl=p; });
+  showToast(activePlId==='all'?'Mostrando todas as músicas.':'Mostrando a playlist “'+(pl?pl.name:'')+'”.');
+});
+$('plNewBtn').addEventListener('click',function(){
+  var name=prompt('Nome da nova playlist:');
+  if(!name||!name.trim()){showToast('Criação cancelada.');return;}
+  var pl={name:name.trim(),songIds:[]};
+  dbPutPlaylist(pl).then(function(saved){
+    playlists.push(saved); activePlId=String(saved.id);
+    try{localStorage.setItem('us_active_pl',activePlId)}catch(e){}
+    renderPlSelect(); renderList();
+    showToast('Playlist “'+saved.name+'” criada. Toque no botão de lista de uma música para incluí-la.');
+  });
+});
+$('plRenameBtn').addEventListener('click',function(){
+  var pl=null; playlists.forEach(function(p){ if(String(p.id)===String(activePlId))pl=p; });
+  if(!pl){showToast('Selecione uma playlist sua para renomear.');return;}
+  var name=prompt('Novo nome da playlist:',pl.name);
+  if(!name||!name.trim()){showToast('Renomeação cancelada.');return;}
+  pl.name=name.trim();
+  dbPutPlaylist(pl).then(function(){ renderPlSelect(); renderList(); showToast('Playlist renomeada para “'+pl.name+'”.'); });
+});
+$('plDeleteBtn').addEventListener('click',function(){
+  var pl=null; playlists.forEach(function(p){ if(String(p.id)===String(activePlId))pl=p; });
+  if(!pl){showToast('Selecione uma playlist sua para excluir.');return;}
+  dbDelPlaylist(pl.id).then(function(){
+    playlists=playlists.filter(function(p){ return String(p.id)!==String(pl.id); });
+    activePlId='all'; try{localStorage.setItem('us_active_pl',activePlId)}catch(e){}
+    renderPlSelect(); renderList();
+  });
+});
+$('fileInput').addEventListener('click',function(){ showToast('Escolha músicas de áudio do seu aparelho.'); });
+$('sortSel').addEventListener('change',function(){ showToast('Playlist ordenada: '+this.options[this.selectedIndex].text+'.'); });
+
+/* --- v4: Editar música (título, artista, estilo, álbum e capa personalizada) --- */
+var editTi=null, editCoverBlob=null, editCoverUrl=null, editCoverRemoved=false;
+function openEditSheet(ti){
+  var tr=tracks[ti]; if(!tr)return;
+  editTi=ti; editCoverBlob=tr.customCoverBlob||null; editCoverUrl=tr.customCoverUrl||null; editCoverRemoved=false;
+  $('editSheetSong').textContent=tr.title+' — '+tr.artist;
+  $('editTitle').value=tr.title||'';
+  $('editArtist').value=tr.artist||'';
+  $('editGenre').value=tr.genre||'';
+  $('editAlbum').value=tr.album||'';
+  $('editCoverPreview').src=coverOf(tr);
+  $('editCoverRemoveBtn').style.display=tr.customCoverUrl?'':'none';
+  $('editSheet').hidden=false;
+}
+function closeEditSheet(){ $('editSheet').hidden=true; editTi=null; editCoverBlob=null; editCoverUrl=null; editCoverRemoved=false; }
+$('editCoverBtn').addEventListener('click',function(){ $('coverInput').click(); });
+$('coverInput').addEventListener('change',function(){
+  var f=this.files&&this.files[0]; if(!f)return;
+  if(!/^image\//.test(f.type||'')){ showToast('Escolha um arquivo de imagem para a capa.'); this.value=''; return; }
+  try{
+    if(editCoverUrl)URL.revokeObjectURL(editCoverUrl);
+    editCoverBlob=f; editCoverUrl=URL.createObjectURL(f); editCoverRemoved=false;
+    $('editCoverPreview').src=editCoverUrl;
+    $('editCoverRemoveBtn').style.display='';
+    showToast('Capa escolhida — toque em Salvar alterações.');
+  }catch(e){ showToast('Não foi possível usar essa imagem.'); }
+  this.value='';
+});
+$('editCoverRemoveBtn').addEventListener('click',function(){
+  if(editCoverUrl)try{URL.revokeObjectURL(editCoverUrl)}catch(e){}
+  editCoverBlob=null; editCoverUrl=null; editCoverRemoved=true;
+  var tr=tracks[editTi];
+  $('editCoverPreview').src=(tr&&tr.coverSrc)||PLACEHOLDER_COVER;
+  $('editCoverRemoveBtn').style.display='none';
+  showToast('Capa personalizada será removida ao salvar — volta a capa da própria música.');
+});
+$('editSaveBtn').addEventListener('click',function(){
+  if(editTi==null)return;
+  var tr=tracks[editTi]; if(!tr){closeEditSheet();return}
+  var newTitle=$('editTitle').value.trim();
+  if(!newTitle){ showToast('O título não pode ficar vazio.'); return; }
+  var oldCustomUrl=tr.customCoverUrl;
+  tr.title=newTitle;
+  tr.artist=$('editArtist').value.trim()||'Minha biblioteca';
+  tr.genre=$('editGenre').value.trim()||'Música local';
+  tr.album=$('editAlbum').value.trim();
+  if(editCoverRemoved){ tr.customCoverBlob=null; tr.customCoverUrl=null; }
+  else if(editCoverBlob){ tr.customCoverBlob=editCoverBlob; tr.customCoverUrl=editCoverUrl; }
+  if(oldCustomUrl&&oldCustomUrl!==tr.customCoverUrl){ try{URL.revokeObjectURL(oldCustomUrl)}catch(e){} }
+  if(tr.localId!=null){
+    dbUpdateSong(tr.localId,{title:tr.title,artist:tr.artist,genre:tr.genre,album:tr.album,customCoverBlob:tr.customCoverBlob||null});
+  }
+  renderList(); renderPlSelect();
+  if(curTrack()===tr){
+    $('coverImg').src=coverOf(tr); $('miniCover').src=coverOf(tr); $('headCover').src=coverOf(tr);
+    $('nowTitle').textContent=tr.title;
+    $('nowArtist').textContent=tr.artist+' • '+tr.genre+(tr.album?' • '+tr.album:'');
+    $('miniTitle').textContent=tr.title;
+    sendCoverArt(); reportState();
+  }
+  closeEditSheet();
+  showToast('Música atualizada: '+tr.title);
+});
+$('editCancelBtn').addEventListener('click',closeEditSheet);
+$('editSheet').addEventListener('click',function(e){ if(e.target===$('editSheet'))closeEditSheet(); });
+
+/* --- v13: Compartilhar música (arquivo MP3 só para o WhatsApp) ---
+   A tela mostra o nome completo da música, o tamanho do arquivo e a data
+   do compartilhamento (dia, mês e ano de hoje). O arquivo vai em pedaços
+   (base64, 256 KB) pela ponte AndroidShare para a pasta de cache do app
+   e o Android abre SÓ o WhatsApp com o arquivo em anexo — não há mais
+   outras redes sociais como opção, e o seletor do sistema nunca é
+   aberto, então o arquivo só pode ir para o WhatsApp.
+   Limite honesto: o WhatsApp decide o que fazer com o áudio —
+   ele chega como áudio na conversa (o Status só aceita foto/vídeo). */
+var shareTi=null, shareBusy=false, shareTis=null; /* shareTis = várias músicas (v14); null = uma só */
+var SHARE_APPS=[
+  {key:'whatsapp',pkg:'com.whatsapp',label:'whatsapp',sub:'Enviar como áudio na conversa',cls:'wa',letter:'W'}
+];
+function shareBridge(){ return (typeof window!=='undefined'&&window.AndroidShare)?window.AndroidShare:null; }
+function openShareSheet(ti){
+  var tr=tracks[ti];
+  if(!tr||!tr.fileBlob){ showToast('Esta música não tem arquivo para compartilhar.'); return; }
+  shareTi=ti; shareTis=null;
+  $('shareSheetTitle').textContent='Compartilhar música';
+  $('shareSheetSong').textContent=tr.title+' — '+tr.artist;
+  var info=$('shareInfo'); info.textContent='';
+  var today=new Date();
+  var rows=[
+    ['Música',tr.title],
+    ['Artista',tr.artist||'—'],
+    ['Tamanho do arquivo',fmtSize(tr.fileBlob.size)],
+    ['Formato',(tr.fileName||'').split('.').pop().toLowerCase()||'mp3'],
+    ['Data do compartilhamento',fmtDateBR(today)]
+  ];
+  if(tr.addedAt)rows.splice(3,0,['Adicionada em',fmtDateBR(new Date(tr.addedAt))]);
+  rows.forEach(function(r){
+    var d=document.createElement('div'); d.className='row';
+    var a=document.createElement('span'); a.textContent=r[0];
+    var b=document.createElement('span'); b.textContent=r[1];
+    d.appendChild(a); d.appendChild(b); info.appendChild(d);
+  });
+  $('shareStatus').textContent='';
+  buildShareAppButtons();
+  $('shareSheet').hidden=false;
+}
+function buildShareAppButtons(){
+  var appsEl=$('shareApps'); appsEl.textContent='';
+  /* v13: só o WhatsApp aparece — a tela nunca diz se o app está
+     instalado ou não. A detecção foi corrigida no lado nativo
+     (o manifesto declara o pacote em <queries>), e se o WhatsApp
+     não puder receber o arquivo, o envio falha com aviso em vez
+     de abrir o seletor do sistema. */
+  var hasBridge=!!shareBridge();
+  SHARE_APPS.forEach(function(app){
+    var btn=document.createElement('button');
+    btn.type='button'; btn.className='share-app';
+    btn.disabled=shareBusy||!hasBridge;
+    var ic=document.createElement('span'); ic.className='app-ic '+app.cls; ic.textContent=app.letter;
+    var tx=document.createElement('span');
+    var nm=document.createElement('b'); nm.textContent=app.label;
+    var sb=document.createElement('small');
+    sb.textContent=!hasBridge?'Disponível só no aplicativo instalado':app.sub;
+    tx.appendChild(nm); tx.appendChild(sb);
+    btn.appendChild(ic); btn.appendChild(tx);
+    btn.addEventListener('click',function(){ shareFromSheet(app.pkg,app.label); });
+    appsEl.appendChild(btn);
+  });
+}
+function shareFromSheet(pkg,label){ if(shareTis&&shareTis.length)shareSelectedToApp(pkg,label); else shareToApp(pkg,label); }
+function closeShareSheet(){
+  if(shareBusy){
+    var b=shareBridge();
+    if(b&&b.cancel){ try{ b.cancel(); }catch(e){} }
+    shareBusy=false;
+  }
+  $('shareSheet').hidden=true; shareTi=null; shareTis=null;
+}
+function shareToApp(pkg,label){
+  if(shareBusy||shareTi==null)return;
+  var tr=tracks[shareTi];
+  if(!tr||!tr.fileBlob)return;
+  var b=shareBridge();
+  if(!b||!b.begin){ showToast('O compartilhamento só funciona no aplicativo instalado.'); return; }
+  var blob=tr.fileBlob;
+  var fname=tr.fileName||(tr.title+'.mp3');
+  shareBusy=true;
+  var appsEl=$('shareApps');
+  Array.prototype.forEach.call(appsEl.querySelectorAll('button'),function(x){x.disabled=true});
+  $('shareStatus').textContent='Preparando arquivo… 0%';
+  var okBegin=false;
+  try{ okBegin=b.begin(fname,blob.type||'audio/mpeg'); }catch(e){}
+  if(!okBegin){
+    shareBusy=false; $('shareStatus').textContent='';
+    Array.prototype.forEach.call(appsEl.querySelectorAll('button'),function(x){x.disabled=false});
+    showToast('Não foi possível preparar o arquivo para compartilhar.'); return;
+  }
+  var CHUNK=256*1024, off=0, failed=false;
+  function nextChunk(){
+    if(failed)return;
+    if(off>=blob.size){
+      var ok=false;
+      try{ ok=b.finish(pkg); }catch(e){}
+      shareBusy=false;
+      if(ok){
+        closeShareSheet();
+        showToast('Música enviada para o '+label+' — escolha para quem enviar.');
+      }else{
+        $('shareStatus').textContent='';
+        showToast('Não foi possível compartilhar. Tente novamente.');
+      }
+      return;
+    }
+    var slice=blob.slice(off,Math.min(off+CHUNK,blob.size));
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var dataUrl=rd.result, b64=dataUrl.slice(dataUrl.indexOf(',')+1);
+        var ok=false;
+        try{ ok=b.chunk(b64); }catch(e){}
+        if(!ok){ failed=true; shareBusy=false; try{ b.cancel(); }catch(e){} $('shareStatus').textContent=''; showToast('Falha ao preparar o arquivo para compartilhar.'); return; }
+        off+=slice.size;
+        var st=$('shareStatus');
+        if(st)st.textContent='Preparando arquivo… '+Math.round(off/blob.size*100)+'%';
+        setTimeout(nextChunk,0);
+      }catch(e){ failed=true; shareBusy=false; $('shareStatus').textContent=''; showToast('Falha ao preparar o arquivo.'); }
+    };
+    rd.onerror=function(){ failed=true; shareBusy=false; $('shareStatus').textContent=''; showToast('Falha ao ler o arquivo da música.'); };
+    rd.readAsDataURL(slice);
+  }
+  nextChunk();
+}
+/* --- v14: compartilhar várias músicas de uma vez ---
+   Envia um arquivo por vez pela ponte (begin/chunk/finishFile) e no
+   fim o finishMulti() abre o WhatsApp com todos em anexo
+   (ACTION_SEND_MULTIPLE). Só o WhatsApp, como no envio de uma só. */
+function uploadOneFile(blob,fname,mime,pctCb){
+  return new Promise(function(res){
+    var b=shareBridge();
+    var ok=false; try{ ok=b.begin(fname,mime); }catch(e){}
+    if(!ok){res(false);return;}
+    var CHUNK=256*1024, off=0;
+    function next(){
+      if(off>=blob.size){res(true);return;}
+      var slice=blob.slice(off,Math.min(off+CHUNK,blob.size));
+      var rd=new FileReader();
+      rd.onload=function(){
+        try{
+          var d=rd.result, b64=d.slice(d.indexOf(',')+1);
+          var ok2=false; try{ ok2=b.chunk(b64); }catch(e){}
+          if(!ok2){res(false);return;}
+          off+=slice.size; if(pctCb)pctCb(off/blob.size); setTimeout(next,0);
+        }catch(e){res(false);}
+      };
+      rd.onerror=function(){res(false)};
+      rd.readAsDataURL(slice);
+    }
+    next();
+  });
+}
+function openMultiShareSheet(){
+  var tis=selTis().filter(function(ti){return tracks[ti]&&tracks[ti].fileBlob;});
+  if(!tis.length){ showToast('Nenhuma das músicas selecionadas tem arquivo para compartilhar.'); return; }
+  shareTis=tis; shareTi=null;
+  $('shareSheetTitle').textContent='Compartilhar músicas';
+  $('shareSheetSong').textContent=tis.length+' música(s) selecionada(s)';
+  var info=$('shareInfo'); info.textContent='';
+  var today=new Date();
+  var rows=[];
+  tis.slice(0,5).forEach(function(ti){ rows.push([tracks[ti].title,fmtSize(tracks[ti].fileBlob.size)]); });
+  if(tis.length>5)rows.push(['…e mais '+(tis.length-5)+' música(s)','']);
+  var total=tis.reduce(function(s,ti){return s+tracks[ti].fileBlob.size;},0);
+  rows.push(['Total',fmtSize(total)+' • '+tis.length+' arquivo(s)']);
+  rows.push(['Data do compartilhamento',fmtDateBR(today)]);
+  rows.forEach(function(r){
+    var d=document.createElement('div'); d.className='row';
+    var a=document.createElement('span'); a.textContent=r[0];
+    var b=document.createElement('span'); b.textContent=r[1];
+    d.appendChild(a); d.appendChild(b); info.appendChild(d);
+  });
+  $('shareStatus').textContent='';
+  buildShareAppButtons();
+  $('shareSheet').hidden=false;
+}
+function shareSelectedToApp(pkg,label){
+  if(shareBusy||!shareTis||!shareTis.length)return;
+  var tis=shareTis.slice();
+  var b=shareBridge();
+  if(!b||!b.beginMulti||!b.finishFile||!b.finishMulti){ showToast('O compartilhamento de várias músicas só funciona no aplicativo instalado.'); return; }
+  shareBusy=true;
+  var appsEl=$('shareApps');
+  Array.prototype.forEach.call(appsEl.querySelectorAll('button'),function(x){x.disabled=true});
+  $('shareStatus').textContent='Preparando 1 de '+tis.length+'…';
+  var okMulti=false; try{ okMulti=b.beginMulti(); }catch(e){}
+  if(!okMulti){
+    shareBusy=false; $('shareStatus').textContent='';
+    Array.prototype.forEach.call(appsEl.querySelectorAll('button'),function(x){x.disabled=false});
+    showToast('Não foi possível preparar os arquivos para compartilhar.'); return;
+  }
+  var idx=0, failed=false;
+  function sendNext(){
+    if(failed)return;
+    if(idx>=tis.length){
+      var ok=false; try{ ok=b.finishMulti(pkg); }catch(e){}
+      shareBusy=false;
+      if(ok){
+        closeShareSheet(); exitSelMode();
+        showToast(tis.length+' música(s) enviada(s) para o '+label+' — escolha para quem enviar.');
+      }else{
+        $('shareStatus').textContent='';
+        showToast('Não foi possível compartilhar. Tente novamente.');
+      }
+      return;
+    }
+    var tr=tracks[tis[idx]];
+    if(!tr||!tr.fileBlob){ idx++; setTimeout(sendNext,0); return; }
+    $('shareStatus').textContent='Preparando '+(idx+1)+' de '+tis.length+'…';
+    uploadOneFile(tr.fileBlob,tr.fileName||(tr.title+'.mp3'),tr.fileBlob.type||'audio/mpeg',function(p){
+      var st=$('shareStatus'); if(st)st.textContent='Preparando '+(idx+1)+' de '+tis.length+'… '+Math.round(p*100)+'%';
+    }).then(function(okUp){
+      if(!okUp){ failed=true; shareBusy=false; try{b.cancel();}catch(e){} $('shareStatus').textContent=''; showToast('Falha ao preparar o arquivo '+(idx+1)+'.'); return; }
+      var okF=false; try{ okF=b.finishFile(); }catch(e){}
+      if(!okF){ failed=true; shareBusy=false; try{b.cancel();}catch(e){} $('shareStatus').textContent=''; showToast('Falha ao preparar o arquivo.'); return; }
+      idx++; setTimeout(sendNext,0);
+    });
+  }
+  sendNext();
+}
+$('shareCancelBtn').addEventListener('click',closeShareSheet);
+$('shareSheet').addEventListener('click',function(e){ if(e.target===$('shareSheet'))closeShareSheet(); });
+
+/* --- v6: permissões da primeira abertura --- */
+var PERM_KEYS=['background','images','files'];
+var permStatus={background:null,images:null,files:null}; /* null = pendente */
+function permBridge(){return (typeof window!=='undefined'&&window.AndroidPerms)?window.AndroidPerms:null}
+function permStatusLabel(v){return v===true?'Permitido':(v===false?'Não permitido':'Pendente')}
+function updatePermUI(){
+  PERM_KEYS.forEach(function(k){
+    var el=$('permStatus-'+k); if(!el)return;
+    el.textContent=permStatusLabel(permStatus[k]);
+    el.className='perm-status '+(permStatus[k]===true?'ok':(permStatus[k]===false?'no':''));
+  });
+}
+function refreshPermStatus(){
+  try{
+    var b=permBridge();
+    if(b&&b.statusJson){ var st=JSON.parse(b.statusJson()); permStatus.background=!!st.background; permStatus.images=!!st.images; permStatus.files=!!st.files; bgAllowed=permStatus.background; }
+  }catch(e){}
+  updatePermUI();
+}
+window.__permResult=function(key,granted){
+  if(PERM_KEYS.indexOf(key)<0)return;
+  permStatus[key]=!!granted;
+  if(key==='background')bgAllowed=!!granted;
+  updatePermUI();
+  showToast(granted?'Permissão concedida.':'Permissão não concedida — você pode mudar depois em “Permissões do app”.');
+};
+function openPermOnboarding(){ refreshPermStatus(); $('permOnboarding').hidden=false; }
+function closePermOnboarding(){ $('permOnboarding').hidden=true; try{localStorage.setItem('us_perm_onboarding','done')}catch(e){} }
+PERM_KEYS.forEach(function(k){
+  var allowBtn=document.querySelector('.perm-allow[data-perm="'+k+'"]');
+  var denyBtn=document.querySelector('.perm-deny[data-perm="'+k+'"]');
+  if(allowBtn)allowBtn.addEventListener('click',function(){
+    var b=permBridge();
+    if(b&&b.request){ b.request(k); }
+    else { permStatus[k]=true; if(k==='background')bgAllowed=true; updatePermUI(); }
+  });
+  if(denyBtn)denyBtn.addEventListener('click',function(){
+    permStatus[k]=false; if(k==='background')bgAllowed=false; updatePermUI();
+  });
+});
+$('permFinish').addEventListener('click',function(){ closePermOnboarding(); showToast('Permissões salvas. Bom proveito!'); });
+$('permSkip').addEventListener('click',function(){ closePermOnboarding(); });
+$('permOpenSettings').addEventListener('click',function(){
+  var b=permBridge();
+  if(b&&b.openSettings){ b.openSettings(); }
+  else { showToast('Abra as configurações do app no celular para mudar as permissões.'); }
+});
+$('permBtn').addEventListener('click',openPermOnboarding);
+
+/* init */
+renderList();
+loadPlaylists();
+refreshPermStatus();
+restoreSettings(); /* v22: personalizacao volta como estava ao fechar */
+/* v9: tela de abertura — aparece toda vez que o app abre. Na primeira vez,
+   depois dela vem o menu de permissões; nas outras, vai direto ao player.
+   (O CSS tambem esconde a abertura sozinho depois de ~4s, caso o JS falhe.) */
+function hideSplash(){
+  var s=$('splash'); if(!s||s.dataset.done)return; s.dataset.done='1';
+  document.documentElement.classList.remove('splash-lock'); /* v21: destrava a rolagem */
+  s.classList.add('hide');
+  /* v35: fim da abertura NAO inicia a musica — ela abre pausada e
+     so toca quando o usuario tocar em play (ou selecionar faixa). */
+  setTimeout(function(){
+    if(s.parentNode)s.parentNode.removeChild(s);
+    try{ if(!localStorage.getItem('us_perm_onboarding')){ $('permOnboarding').hidden=false; } }catch(e){ $('permOnboarding').hidden=false; }
+  },600);
+}
+var splashMs=5000; /* v16: abertura de 5 segundos (era 10s); tocar pula */
+try{ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)splashMs=5000; }catch(e){}
+setTimeout(hideSplash,splashMs);
+try{ $('splash').addEventListener('click',hideSplash); }catch(e){}
+})();
+</script>
+
+<script>
+/* v30: efeito de clique confiavel no WebView do Android.
+   Adiciona .pressing no toque (flash branco via CSS) e remove ao
+   soltar, cancelar, rolar ou sair do botao — sem nunca atrasar nem
+   bloquear a acao real do botao (listeners passivos, sem
+   preventDefault). Na calculadora so numeros e o igual entram;
+   operadores/funcoes ficam de fora. O coracao nao usa o flash:
+   ele fica vermelho ao favoritar e sem cor ao desfavoritar. */
+(function(){
+  var PRESS_SEL='.ctl,.lib-btn,.pl-bar button,.sel-bar button,.pl-picker .opt,.pl-picker .cancel,.share-app,.bottomnav .tab,.mini-player button,.track .pl-add,.track .share-btn,.track .del-btn,.key[data-num],.key.eq';
+  var current=null;
+  function clearPress(){
+    if(current){ current.classList.remove('pressing'); current=null; }
+    var stuck=document.querySelectorAll('.pressing');
+    for(var i=0;i<stuck.length;i++) stuck[i].classList.remove('pressing');
+  }
+  function startPress(e){
+    var t=e.target;
+    if(!t||!t.closest) return;
+    var el=t.closest(PRESS_SEL);
+    if(!el||el.disabled) return;
+    if(current&&current!==el) current.classList.remove('pressing');
+    current=el;
+    el.classList.add('pressing');
+  }
+  function endPress(){ clearPress(); }
+  document.addEventListener('pointerdown',startPress,{passive:true,capture:true});
+  document.addEventListener('touchstart',startPress,{passive:true,capture:true});
+  document.addEventListener('mousedown',startPress,{passive:true,capture:true});
+  ['pointerup','pointercancel','touchend','touchcancel','mouseup','contextmenu','dragstart'].forEach(function(ev){
+    document.addEventListener(ev,endPress,{passive:true,capture:true});
+  });
+  document.addEventListener('pointerout',function(e){
+    if(current&&e.target&&current.contains(e.target)&&!(e.relatedTarget&&current.contains(e.relatedTarget))) clearPress();
+  },{passive:true,capture:true});
+  window.addEventListener('scroll',clearPress,{passive:true,capture:true});
+  window.addEventListener('blur',clearPress);
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) clearPress(); });
+  /* Rede de seguranca: nenhum destaque fica preso na tela. */
+  setInterval(function(){
+    if(current&&!document.contains(current)) clearPress();
+  },1000);
+})();
+</script>
+</body>
+</html>

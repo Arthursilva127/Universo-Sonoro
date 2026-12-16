@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native launch splash: light blue background with the app icon centered.
+     Shown instantly at startup (no white/black flash) before the WebView
+     loads and the in-app 5s splash takes over. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg"/>
+    <item
+        android:width="288dp"
+        android:height="288dp"
+        android:gravity="center">
+        <bitmap android:src="@drawable/splash_logo"/>
+    </item>
+</layer-list>
