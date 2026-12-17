@@ -1057,8 +1057,10 @@ function updateWebMediaSession(){
       window.__webMsHandlers=true;
       var ms=navigator.mediaSession;
       var reg=function(name,fn){ try{ ms.setActionHandler(name,fn); }catch(e){} };
-      reg('play',function(){ if(curTrack()&&!playing)setPlaying(true); });
-      reg('pause',function(){ if(playing)setPlaying(false); });
+      /* v36: mesma via dos comandos nativos (com dedupe) — o toque no
+         fone nao pode tocar/pausar duas vezes pelas duas sessoes. */
+      reg('play',function(){ if(window.__nativeCmd)window.__nativeCmd('play'); else if(curTrack()&&!playing)setPlaying(true); });
+      reg('pause',function(){ if(window.__nativeCmd)window.__nativeCmd('pause'); else if(playing)setPlaying(false); });
       reg('stop',function(){ stopPlayback(); });
       reg('previoustrack',function(){ prev(); });
       reg('nexttrack',function(){ next(false); });
@@ -1111,6 +1113,18 @@ var bgAllowed=true; /* v6: 2º plano permitido? (1ª permissão da 1ª abertura;
 var audioEl=$('fileAudio');
 var playSeq=0; /* v11: cada play() ganha um número — retry de uma faixa já trocada não pode tocar */
 var internalPause=false; /* v11: pausa interna da troca de faixa (não é pausa do usuário nem do sistema) */
+/* v36 (Bluetooth): intencao do usuario separada do estado do elemento.
+   Com fone/caixa Bluetooth a latencia do A2DP e as trocas de rota
+   (um aparelho conecta/desconecta, multipoint, codec renegocia no fim
+   da faixa) fazem o WebView emitir 'pause' ANTES do 'ended' e longe
+   da janela de 0,6s da v34; o handler antigo fazia playing=false,
+   parava o tick/watchdog e o loop morria depois de tocar uma vez.
+   wantPlaying so muda em acao explicita (tela, notificacao, fone);
+   pausa do SISTEMA com wantPlaying ligado e recuperada pelo watchdog. */
+var wantPlaying=false;
+var lastSystemPauseAt=0, resumeTries=0, lastAdvanceAt=0;
+var lastCmdKey='', lastCmdAt=0; /* v36: dedupe AVRCP + MediaSession web */
+var watchdogTimer=null, lastPosSeen=0, lastPosAdvanceAt=0;
 
 function fmt(s){ if(s==null||!isFinite(s)||s<0)return '0:00'; /* v11: duração NaN/Infinito (MP3 VBR) mostrava "NaN:NaN" */
   s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
@@ -1133,6 +1147,11 @@ function ensureAudio(){
   var AC=window.AudioContext||window.webkitAudioContext;
   if(!AC){ actx=null; return; } /* v11: sem AudioContext o áudio toca direto, sem travar */
   try{ actx=new AC(); }catch(e){ actx=null; return; }
+  /* v36: troca de rota Bluetooth (44,1<->48 kHz, aparelho novo) pode
+     suspender/interromper o AudioContext — e como o <audio> e roteado
+     por ele, o som para mesmo com o elemento "tocando". Acorda sozinho
+     enquanto a intencao for tocar. */
+  try{ actx.onstatechange=function(){ if(wantPlaying&&actx&&(actx.state==='suspended'||actx.state==='interrupted')){ var _p=actx.resume(); if(_p&&_p.catch)_p.catch(function(){}); } }; }catch(e){}
   master=actx.createGain(); master.gain.value=$('vol').value/100;
   filterNode=actx.createBiquadFilter(); filterNode.type='lowpass'; filterNode.frequency.value=18000;
   applyEQ($('eqSel').value); /* v22: equalizador salvo vale desde a primeira reproducao */
@@ -1204,7 +1223,7 @@ function syncPlayUI(){
    no toggle e pausava em vez de tocar; só o terceiro toque tocava de verdade.
    Agora o play() tem retry e, se falhar de vez, a tela volta para "Pausado"
    e avisa — nunca mais fica presa em "Tocando" sem som. */
-function requestPlay(){
+function requestPlay(quiet){
   var mySeq=++playSeq;
   function attempt(n){
     if(mySeq!==playSeq||!playing)return;
@@ -1213,9 +1232,15 @@ function requestPlay(){
     if(pr&&pr.catch){ pr.catch(function(){
       if(mySeq!==playSeq||!playing)return;
       if(n<10){ setTimeout(function(){attempt(n+1)},n<3?250:600); } /* v34: recomeco automatico em 2o plano pode precisar de mais tentativas */
+      else if(quiet){
+        /* v36: recuperacao automatica (Bluetooth/foco) falhou por ora —
+           mantem a intencao e o watchdog tenta de novo com calma, sem
+           toast e sem matar o loop. */
+        internalPause=false;
+      }
       else{
         internalPause=false;
-        playing=false; syncPlayUI(); stopTick(); reportState(); saveResume();
+        playing=false; wantPlaying=false; syncPlayUI(); stopTick(); reportState(); saveResume();
         showToast('Não foi possível tocar agora — toque na música de novo.');
       }
     }); }
@@ -1245,7 +1270,8 @@ function restartCurrent(){
 }
 function setPlaying(on){
   if(on&&(!curTrack()||!fileMode)){ showToast('Adicione músicas primeiro para tocar.'); return; }
-  playing=on;
+  playing=on; wantPlaying=on; /* v36: acao explicita define a intencao */
+  if(on){ resumeTries=0; startWatchdog(); }
   if(on)sessionOn=true; /* v4: tocar (re)ativa a sessão — inclusive depois de voltar tudo */
   if(on){
     try{ ensureAudio(); }catch(e){}
@@ -1320,7 +1346,10 @@ function loadTrack(pos,autoplay){
   $('miniCover').src=coverOf(t);
   $('headCover').src=coverOf(t);
   $('miniTitle').textContent=t.title;
-  sendCoverArt();
+  /* v36: codificar a capa (JPEG 512) na troca de faixa travava a
+     thread principal bem na transicao — com Bluetooth isso virava
+     engasgo/atraso do play. Adia um pouco quando vai tocar ja. */
+  if(autoplay)setTimeout(sendCoverArt,350); else sendCoverArt();
   $('durTime').textContent=fmt(curDur());
   $('seek').value=0; $('curTime').textContent='0:00';
   if(autoplay) setPlaying(true); else {playing=false;$('playBtn').innerHTML=ICON_PLAY;$('playLabel').textContent='Tocar';$('miniPlay').innerHTML=ICON_PLAY;$('coverWrap').classList.remove('playing');}
@@ -1356,7 +1385,11 @@ $('prevBtn').addEventListener('click',function(){prev();if(order.length)showToas
 audioEl.addEventListener('ended',function(){
   if(sleepEndOfTrack){sleepEndOfTrack=false;settings.timer='0';saveSettings();try{$('timerSel').value='0'}catch(e){}applyRepeatLoop();setPlaying(false);$('timerNote').textContent=' Timer: música encerrada no fim da faixa.';return} /* v34: timer e one-shot — nao fica armado p/ sempre */
   /* v28: com repetir esta faixa o loop nativo cuida; se o 'ended'
-     mesmo assim disparar, recomeca na hora em vez de parar. */
+     mesmo assim disparar, recomeca na hora em vez de parar.
+     v36: sem avancar duas vezes se o watchdog/'pause' de Bluetooth ja
+     avancou ha instantes (o 'ended' tardio pularia uma faixa). */
+  if(Date.now()-lastAdvanceAt<=1500)return;
+  lastAdvanceAt=Date.now();
   next(true);
 });
 audioEl.addEventListener('loadedmetadata',function(){if(fileMode){$('durTime').textContent=fmt(audioEl.duration);reportState();}}); /* v31: duracao real vai p/ a notificacao assim que o metadata carrega — sem isso a linhazinha ficava congelada */
@@ -1365,21 +1398,67 @@ audioEl.addEventListener('durationchange',function(){if(fileMode&&sessionOn)repo
    áudio por fora (foco de áudio, fone desconectado, interrupção), a tela
    passa a mostrar "Pausado" de verdade — e o próximo toque toca, em vez
    de pausar de novo. A pausa interna da troca de faixa é ignorada. */
-audioEl.addEventListener('playing',function(){ internalPause=false; applyRepeatLoop(); /* v34 */ if(!playing){ playing=true; syncPlayUI(); saveResume(); } reportState(); }); /* v31: sempre sincroniza ao (re)comecar a tocar */
+audioEl.addEventListener('playing',function(){ internalPause=false; resumeTries=0; applyRepeatLoop(); /* v34 */ if(!playing){ playing=true; syncPlayUI(); saveResume(); } reportState(); }); /* v31: sempre sincroniza ao (re)comecar a tocar */
+/* v36: engasgo de rota/codec Bluetooth — acorda o AudioContext e deixa
+   o watchdog conferir se a posicao voltou a andar. */
+['waiting','stalled'].forEach(function(ev){ audioEl.addEventListener(ev,function(){ if(wantPlaying){ startWatchdog(); if(actx&&actx.state!=='running'){ try{ var _p=actx.resume(); if(_p&&_p.catch)_p.catch(function(){}); }catch(e){} } } }); });
 audioEl.addEventListener('play',function(){ internalPause=false; });
 audioEl.addEventListener('pause',function(){
   if(internalPause)return;
   if(audioEl.ended)return;
-  /* v34: 'pause' colado no fim da faixa com repetir-esta-faixa ligado e
-     artefato da virada do loop no WebView, nao pausa do usuario. Se
-     fosse tratado como pausa, playing=false matava o loop e a
-     notificacao. Ignora e garante que continua tocando. */
-  if(playing&&repeatMode===2&&!sleepEndOfTrack&&fileMode){
-    var _d=curDur();
-    if(_d>0&&(audioEl.currentTime||0)>=_d-0.6){ applyRepeatLoop(); if(audioEl.paused){try{audioEl.currentTime=0}catch(e){} requestPlay();} reportState(); return; }
-  } /* v28: 'pause' do fim da faixa nao e pausa do usuario — quem decide e o 'ended'/loop */
+  /* v36 (Bluetooth): 'pause' do SISTEMA nao e pausa do usuario. Com
+     aparelho Bluetooth a latencia/renegociacao de codec no fim da
+     faixa emite 'pause' ate ~2s antes do fim (a janela de 0,6s da v34
+     nao cobria) e trocas de rota pausam no meio da faixa. Enquanto a
+     intencao (wantPlaying) for tocar e nao houver timer de fim de
+     faixa, a pausa e tratada como interrupcao: perto do fim avanca/
+     repete na hora; no meio, o watchdog retoma apos uma graca curta.
+     Pausa explicita (tela/notificacao/fone) limpa wantPlaying antes,
+     entao nunca e desfeita aqui. */
+  if(wantPlaying&&fileMode&&!sleepEndOfTrack){
+    var _d=curDur(), _p=audioEl.currentTime||0;
+    if(_d>0&&_p>=_d-2.0){
+      if(repeatMode===2){ lastAdvanceAt=Date.now(); applyRepeatLoop(); try{audioEl.currentTime=0}catch(e){} playing=true; requestPlay(true); }
+      else if(Date.now()-lastAdvanceAt>1500){ lastAdvanceAt=Date.now(); next(true); }
+      reportState(); return;
+    }
+    lastSystemPauseAt=Date.now(); startWatchdog();
+    /* tela/notificacao refletem a interrupcao, mas a intencao fica */
+    if(playing){ playing=false; syncPlayUI(); reportState(); }
+    return;
+  }
   if(playing){ playing=false; syncPlayUI(); stopTick(); reportState(); saveResume(); }
 });
+/* v36: watchdog independente do timeupdate (que para quando o elemento
+   pausa/termina/engasga — era por isso que nada recuperava o loop).
+   Roda 1x/s enquanto houver sessao; em segundo plano o servico nativo
+   tambem avisa (watchdog-end/watchdog-check) se o JS estiver lento. */
+function startWatchdog(){
+  if(watchdogTimer)return;
+  watchdogTimer=setInterval(watchdogTick,1000);
+}
+function watchdogTick(){
+  if(!sessionOn||!fileMode||!curTrack())return;
+  if(actx&&wantPlaying&&(actx.state==='suspended'||actx.state==='interrupted')){ try{ var _rp=actx.resume(); if(_rp&&_rp.catch)_rp.catch(function(){}); }catch(e){} }
+  if(!wantPlaying||sleepEndOfTrack)return;
+  var dur=curDur(), pos=audioEl.currentTime||0;
+  if(pos!==lastPosSeen){ lastPosSeen=pos; if(!audioEl.paused)lastPosAdvanceAt=Date.now(); }
+  if(audioEl.ended||(dur>0&&pos>=dur-0.35&&audioEl.paused)){
+    if(Date.now()-lastAdvanceAt>1500){ lastAdvanceAt=Date.now(); next(true); }
+    return;
+  }
+  if(audioEl.paused&&!internalPause){
+    /* interrupcao de rota/foco/Bluetooth: graca de 1,2s p/ a rota nova
+       assentar, depois retoma; tentativas com espacamento crescente */
+    var since=Date.now()-Math.max(lastSystemPauseAt,lastPosAdvanceAt);
+    if(since>1200&&resumeTries<12){
+      resumeTries++; lastSystemPauseAt=Date.now();
+      playing=true; syncPlayUI(); applyRepeatLoop(); requestPlay(true); startTick(); reportState();
+    }
+    return;
+  }
+  if(!audioEl.paused){ resumeTries=0; if(!playing){ playing=true; syncPlayUI(); } }
+}
 /* v11: segurança — a pausa interna nunca fica presa: se o play() não vingar
    em 5s, ela é liberada (o retry do requestPlay já desistiu nessa altura). */
 (function(){ var _lt=loadTrack; loadTrack=function(pos,autoplay){ setTimeout(function(){internalPause=false},5000); return _lt(pos,autoplay); }; })();
@@ -1416,7 +1495,7 @@ audioEl.addEventListener('timeupdate',function(){
   if(repeatMode===2&&!sleepEndOfTrack){
     if(!audioEl.loop)applyRepeatLoop();
     var _dur=curDur();
-    if(audioEl.ended||(_dur>0&&pos>=_dur-0.05&&audioEl.paused)){ restartCurrent(); return; }
+    if(audioEl.ended||(_dur>0&&pos>=_dur-0.05&&audioEl.paused)){ lastAdvanceAt=Date.now(); restartCurrent(); return; }
   }
   if(actx&&actx.state==='suspended'){ try{ var _rp=actx.resume(); if(_rp&&_rp.catch)_rp.catch(function(){}); }catch(e){} }
   if(lastKnownPos-pos>1.0){ /* virada do loop ou recomeco: sincroniza ja */
@@ -1534,7 +1613,7 @@ function restoreResume(){
   /* v35: mesmo se estava tocando ao fechar (st.playing), abre pausado
      na posicao salva, esperando o usuario tocar em play. Cancela
      qualquer retry de play() pendente e garante o elemento pausado. */
-  playing=false; playSeq++; internalPause=false;
+  playing=false; wantPlaying=false; playSeq++; internalPause=false; /* v36: watchdog nao acorda o que abriu pausado */
   try{ audioEl.pause(); }catch(e){}
   syncPlayUI(); reportState(); /* notificacao nasce pausada, na posicao salva */
   saveResume(); /* grava playing:false — o estado salvo vira pausado */
@@ -2256,9 +2335,29 @@ function seekBySec(delta){
   seekToSec((audioEl.currentTime||0)+delta);
 }
 window.__nativeCmd=function(cmd){
-  if(cmd==='play'){ if(curTrack()&&!playing)setPlaying(true); }
-  else if(cmd==='pause'){ if(playing)setPlaying(false); }
-  else if(cmd==='toggle'){ if(curTrack())setPlaying(!playing); }
+  /* v36: o mesmo toque no fone Bluetooth pode chegar duas vezes
+     (sessao nativa AVRCP + MediaSession do WebView) — toggle duplicado
+     tocava e pausava na hora. Comandos identicos em <400ms contam 1x. */
+  var _now=Date.now();
+  if((cmd==='play'||cmd==='pause'||cmd==='toggle')&&cmd===lastCmdKey&&_now-lastCmdAt<400)return;
+  lastCmdKey=cmd; lastCmdAt=_now;
+  if(cmd==='noisy'){
+    /* v36: rota de audio mudou (Bluetooth conectou/desconectou, outro
+       aparelho assumiu). Antes isso pausava de vez e matava o loop;
+       agora marca a interrupcao e o watchdog retoma na rota nova. */
+    if(wantPlaying&&fileMode){ lastSystemPauseAt=_now; startWatchdog(); if(actx&&actx.state!=='running'){ try{ var _p=actx.resume(); if(_p&&_p.catch)_p.catch(function(){}); }catch(e){} } }
+  }
+  else if(cmd==='watchdog-end'||cmd==='watchdog-check'){ watchdogTick(); }
+  else if(cmd==='play'){ if(curTrack()&&!playing)setPlaying(true); }
+  else if(cmd==='pause'){
+    /* v36: alguns aparelhos Bluetooth mandam 'pause' sozinhos quando o
+       fluxo termina; colado no fim da faixa com repetir ligado isso e
+       artefato do aparelho, nao o usuario — quem decide e o avanco. */
+    var _d2=curDur();
+    if(wantPlaying&&repeatMode>0&&!sleepEndOfTrack&&fileMode&&_d2>0&&(audioEl.currentTime||0)>=_d2-1.5){ watchdogTick(); }
+    else if(playing||wantPlaying)setPlaying(false);
+  }
+  else if(cmd==='toggle'){ if(curTrack())setPlaying(!wantPlaying); }
   else if(cmd==='next'){ next(false); }
   else if(cmd==='prev'){ prev(); }
   else if(cmd==='stop'){ stopPlayback(); }

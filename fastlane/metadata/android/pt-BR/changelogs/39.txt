@@ -1,0 +1,1 @@
+Correção do loop com Bluetooth: repetir uma faixa ou todas não para mais depois da primeira reprodução com fones, caixas de som e outros aparelhos Bluetooth. Trocas de rota e interrupções de conexão agora retomam sozinhas, em primeiro e segundo plano.

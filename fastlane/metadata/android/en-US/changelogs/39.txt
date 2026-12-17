@@ -1,0 +1,1 @@
+Bluetooth loop fix: repeat one/all no longer stops after the first play with Bluetooth earbuds, speakers and other audio devices. Route changes and connection interruptions now resume automatically, in foreground and background.

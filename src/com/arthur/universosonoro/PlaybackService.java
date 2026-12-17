@@ -54,8 +54,9 @@ import java.lang.ref.WeakReference;
  * passou a pedir com atributos USAGE_MEDIA e virou um segundo dono
  * do foco no mesmo app — cada pedido roubava o foco do WebView (e
  * vice-versa), e a música pausava sozinha ao selecionar/trocar de
- * faixa. Desconectar o fone continua pausando via broadcast
- * ACTION_AUDIO_BECOMING_NOISY.
+ * faixa. v36: mudanca de rota (ACTION_AUDIO_BECOMING_NOISY, ex.:
+ * Bluetooth conecta/desconecta) nao pausa mais de vez — avisa o JS
+ * ("noisy") e ele retoma na rota nova, sem matar o loop.
  * Botão do fone Bluetooth: 1 toque = tocar/pausar, 2 toques = próxima,
  * 3 toques = anterior (janela de 350 ms); teclas explícitas de mídia
  * (play, pause, next, previous, stop, avançar, voltar) também são
@@ -109,6 +110,11 @@ public class PlaybackService extends Service {
     // enquanto toca, com virada (wrap) na duracao no repetir-esta-faixa.
     private static long anchorPositionMs = 0;
     private static long anchorTimeMs = 0; // SystemClock.elapsedRealtime()
+    // v36: watchdog nativo — ultimo sinal de posicao do JS e ultimo aviso.
+    private static long lastJsReportMs = 0;
+    private static long lastWatchdogMs = 0;
+    private static int lastMediaKeyCode = -1;
+    private static long lastMediaKeyMs = 0;
 
     private static void reanchor() {
         anchorPositionMs = Math.max(0, currentPositionMs);
@@ -179,6 +185,28 @@ public class PlaybackService extends Service {
                         updateSessionAndNotification();
                     } else if (currentPlaying) {
                         mediaSession.setPlaybackState(buildPlaybackState());
+                    }
+                    // v36: se o JS nao avancou a faixa (Bluetooth pausou o
+                    // elemento antes do 'ended', JS estrangulado em 2o
+                    // plano), avisa o JS p/ conferir e avancar/repetir.
+                    // No maximo 1 aviso a cada 5s.
+                    long nowMs = SystemClock.elapsedRealtime();
+                    if (currentPlaying && currentDurationMs > 0
+                            && nowMs - lastWatchdogMs > 5000) {
+                        boolean pastEnd = currentRepeat != 2
+                                && extrapolatedPositionMs() >= currentDurationMs
+                                && anchorTimeMs > 0
+                                && nowMs - anchorTimeMs > 3000
+                                && currentPositionMs >= currentDurationMs;
+                        boolean jsSilent = lastJsReportMs > 0
+                                && nowMs - lastJsReportMs > 8000;
+                        if (pastEnd) {
+                            lastWatchdogMs = nowMs;
+                            MainActivity.dispatchCommand("watchdog-end");
+                        } else if (jsSilent) {
+                            lastWatchdogMs = nowMs;
+                            MainActivity.dispatchCommand("watchdog-check");
+                        }
                     }
                 }
             } catch (Exception ignored) {
@@ -273,9 +301,12 @@ public class PlaybackService extends Service {
         noisyReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                // Fone desconectado (Bluetooth ou fio): pausa a música.
+                // v36: rota de audio mudou (Bluetooth conectou/desconectou,
+                // outro aparelho assumiu, multipoint). Antes isso pausava
+                // de vez e matava o loop/repetir; agora avisa o JS, que
+                // retoma sozinho na rota nova se a intencao for tocar.
                 if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
-                    MainActivity.dispatchCommand("pause");
+                    MainActivity.dispatchCommand("noisy");
                 }
             }
         };
@@ -293,6 +324,19 @@ public class PlaybackService extends Service {
     private boolean handleMediaKey(KeyEvent event) {
         if (event.getAction() != KeyEvent.ACTION_DOWN) {
             return true; // consome o ACTION_UP das teclas tratadas
+        }
+        // v36: alguns aparelhos Bluetooth retransmitem a mesma tecla
+        // explicita (play/pause/stop) em <300ms — conta uma vez so.
+        int kc = event.getKeyCode();
+        if (kc == KeyEvent.KEYCODE_MEDIA_PLAY
+                || kc == KeyEvent.KEYCODE_MEDIA_PAUSE
+                || kc == KeyEvent.KEYCODE_MEDIA_STOP) {
+            long nowMs = SystemClock.elapsedRealtime();
+            if (kc == lastMediaKeyCode && nowMs - lastMediaKeyMs < 300) {
+                return true;
+            }
+            lastMediaKeyCode = kc;
+            lastMediaKeyMs = nowMs;
         }
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
@@ -413,6 +457,7 @@ public class PlaybackService extends Service {
             return START_NOT_STICKY;
         }
         reanchor(); // v31: nova ancora a cada estado completo do JS
+        lastJsReportMs = SystemClock.elapsedRealtime(); // v36
         updateSessionAndNotification();
         return START_NOT_STICKY;
     }
@@ -518,6 +563,7 @@ public class PlaybackService extends Service {
                     long extrapolated = extrapolatedPositionMs();
                     currentPositionMs = Math.max(0, positionMs);
                     currentPlaying = playing;
+                    lastJsReportMs = SystemClock.elapsedRealtime(); // v36
                     if (speed > 0) currentSpeed = speed;
                     reanchor();
                     // v31: salto p/ tras = virada do loop/recomeco/busca:
