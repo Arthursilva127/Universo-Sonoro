@@ -1,0 +1,1 @@
+Ao desconectar o aparelho Bluetooth que estava tocando, a música agora pausa corretamente em vez de continuar no alto-falante do celular. Se outro aparelho Bluetooth continuar conectado, a reprodução segue nele. A correção do loop com Bluetooth foi mantida.

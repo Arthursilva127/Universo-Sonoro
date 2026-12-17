@@ -1,0 +1,1 @@
+When the Bluetooth device that was playing disconnects, playback now pauses properly instead of continuing on the phone speaker. If another Bluetooth device remains connected, playback continues there. The Bluetooth loop fix is kept.

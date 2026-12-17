@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -54,9 +55,11 @@ import java.lang.ref.WeakReference;
  * passou a pedir com atributos USAGE_MEDIA e virou um segundo dono
  * do foco no mesmo app — cada pedido roubava o foco do WebView (e
  * vice-versa), e a música pausava sozinha ao selecionar/trocar de
- * faixa. v36: mudanca de rota (ACTION_AUDIO_BECOMING_NOISY, ex.:
- * Bluetooth conecta/desconecta) nao pausa mais de vez — avisa o JS
- * ("noisy") e ele retoma na rota nova, sem matar o loop.
+ * faixa. v37: desconexao do Bluetooth que tocava
+ * (ACTION_AUDIO_BECOMING_NOISY) PAUSA de verdade ("noisy"), para a
+ * musica nao continuar no alto-falante; so mantem tocando
+ * ("noisy-keep") se outro Bluetooth restar como saida. O artefato de
+ * 'pause' no fim da faixa continua sem matar o loop (v36, no JS).
  * Botão do fone Bluetooth: 1 toque = tocar/pausar, 2 toques = próxima,
  * 3 toques = anterior (janela de 350 ms); teclas explícitas de mídia
  * (play, pause, next, previous, stop, avançar, voltar) também são
@@ -301,17 +304,45 @@ public class PlaybackService extends Service {
         noisyReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                // v36: rota de audio mudou (Bluetooth conectou/desconectou,
-                // outro aparelho assumiu, multipoint). Antes isso pausava
-                // de vez e matava o loop/repetir; agora avisa o JS, que
-                // retoma sozinho na rota nova se a intencao for tocar.
+                // v37 (pedido do Arthur): o aparelho Bluetooth que estava
+                // tocando desconectou. Se OUTRO Bluetooth continua como
+                // saida de audio, a musica segue nele ("noisy-keep",
+                // comportamento da v36). Se nenhum restou, PAUSA de
+                // verdade ("noisy") para nao tocar de forma indevida no
+                // alto-falante do celular. Na duvida, pausa (seguro).
                 if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
-                    MainActivity.dispatchCommand("noisy");
+                    MainActivity.dispatchCommand(
+                            hasBluetoothOutput() ? "noisy-keep" : "noisy");
                 }
             }
         };
         registerReceiver(noisyReceiver,
                 new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+    }
+
+    /**
+     * v37: ainda existe uma saida de audio Bluetooth conectada (A2DP
+     * classico ou LE Audio)? Usado no ACTION_AUDIO_BECOMING_NOISY para
+     * decidir entre manter tocando no outro aparelho ou pausar. Sem
+     * permissao nova: listar saidas de audio nao exige BLUETOOTH.
+     * Qualquer erro retorna false (pausa — comportamento seguro).
+     */
+    private boolean hasBluetoothOutput() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                int t = d.getType();
+                if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                        || t == AudioDeviceInfo.TYPE_BLE_HEADSET
+                        || t == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                        || t == AudioDeviceInfo.TYPE_HEARING_AID) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     /**

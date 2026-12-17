@@ -2342,9 +2342,22 @@ window.__nativeCmd=function(cmd){
   if((cmd==='play'||cmd==='pause'||cmd==='toggle')&&cmd===lastCmdKey&&_now-lastCmdAt<400)return;
   lastCmdKey=cmd; lastCmdAt=_now;
   if(cmd==='noisy'){
-    /* v36: rota de audio mudou (Bluetooth conectou/desconectou, outro
-       aparelho assumiu). Antes isso pausava de vez e matava o loop;
-       agora marca a interrupcao e o watchdog retoma na rota nova. */
+    /* v37 (pedido do Arthur): o aparelho Bluetooth que estava tocando
+       desconectou e NENHUM outro Bluetooth restou como rota (o nativo
+       confere; se outro restou, manda 'noisy-keep'). A musica PAUSA de
+       verdade em tudo — nao pode continuar de forma indevida no
+       alto-falante do celular. setPlaying(false) limpa wantPlaying e
+       invalida retries, entao nem o watchdog nem o handler de 'pause'
+       do sistema retomam; faixa/posicao/loop ficam salvos e a
+       notificacao mostra pausado. So volta com play explicito.
+       Isso e diferente do artefato de 'pause' no fim da faixa, que
+       continua avancando/repetindo (handler do elemento, v36). */
+    if(playing||wantPlaying)setPlaying(false);
+  }
+  else if(cmd==='noisy-keep'){
+    /* v37: um Bluetooth desconectou mas outro continua conectado como
+       rota de audio — mantem tocando nele (comportamento da v36):
+       marca a interrupcao e o watchdog retoma na rota nova. */
     if(wantPlaying&&fileMode){ lastSystemPauseAt=_now; startWatchdog(); if(actx&&actx.state!=='running'){ try{ var _p=actx.resume(); if(_p&&_p.catch)_p.catch(function(){}); }catch(e){} } }
   }
   else if(cmd==='watchdog-end'||cmd==='watchdog-check'){ watchdogTick(); }

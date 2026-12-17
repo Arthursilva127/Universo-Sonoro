@@ -35,7 +35,7 @@ fi
 echo "build-tools: $BT"
 echo "android.jar: $ANDROID_JAR"
 
-VERSION_CODE=39
+VERSION_CODE=40
 VERSION_NAME="2.0"
 
 # Imagens do build (ícones/splash) ficam em images/*.b64 e são
