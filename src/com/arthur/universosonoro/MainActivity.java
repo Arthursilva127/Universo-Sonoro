@@ -70,6 +70,18 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
 
+        // v38: o renderer do WebView NAO pode ser rebaixado/congelado
+        // quando o app sai da tela. No padrao, o Android pode baixar a
+        // prioridade (e ate matar) o processo da pagina em segundo
+        // plano/tela apagada — os timers do JS param, o watchdog morre
+        // e o loop (repetir uma/todas) corta no fim da faixa, pior com
+        // fone Bluetooth. Prioridade importante + nao dispensar fora
+        // da tela mantem a pagina viva enquanto houver sessao.
+        if (Build.VERSION.SDK_INT >= 26) {
+            webView.setRendererPriorityPolicy(
+                    WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
+
         // v20: sem o brilho de rolagem do WebView (efeito de "página web").
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 

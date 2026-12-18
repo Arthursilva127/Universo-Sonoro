@@ -1,0 +1,1 @@
+Bluetooth and screen-off loop fix: repeating one track or the whole list now works in the background, on the lock screen and with the screen off, without cutting out at the end of a song. With loop off, songs play once and stop. Disconnecting Bluetooth still pauses playback correctly.

@@ -116,6 +116,10 @@ public class PlaybackService extends Service {
     // v36: watchdog nativo — ultimo sinal de posicao do JS e ultimo aviso.
     private static long lastJsReportMs = 0;
     private static long lastWatchdogMs = 0;
+    // v38: ultima posicao reportada pelo JS e quando ela avancou —
+    // detecta JS mudo OU posicao congelada (elemento travado).
+    private static long lastJsPosMs = -1;
+    private static long lastJsPosAdvanceMs = 0;
     private static int lastMediaKeyCode = -1;
     private static long lastMediaKeyMs = 0;
 
@@ -189,24 +193,40 @@ public class PlaybackService extends Service {
                     } else if (currentPlaying) {
                         mediaSession.setPlaybackState(buildPlaybackState());
                     }
-                    // v36: se o JS nao avancou a faixa (Bluetooth pausou o
-                    // elemento antes do 'ended', JS estrangulado em 2o
-                    // plano), avisa o JS p/ conferir e avancar/repetir.
-                    // No maximo 1 aviso a cada 5s.
+                    // v38: watchdog nativo de verdade. Na v37 ele era
+                    // cego no repetir-esta-faixa (repeat==2 excluido do
+                    // pastEnd e a posicao extrapolada dava wrap) e so
+                    // acordava apos 8s de silencio do JS, 1x a cada 5s:
+                    // se os timers do JS estavam estrangulados (tela
+                    // apagada/minimizado) e o 'ended' nao vinha no
+                    // Bluetooth, ninguem repetia/avancava. Agora:
+                    // - fim previsto pela ancora (SEM wrap, vale p/
+                    //   repetir uma E repetir todas) + JS sem reportar
+                    //   ha >2,5s => watchdog-end, repetindo a cada 3s
+                    //   ate o JS voltar a reportar;
+                    // - JS mudo ou posicao reportada congelada por
+                    //   >4s tocando => watchdog-check a cada 3s.
+                    // evaluateJavascript acorda a pagina mesmo com os
+                    // timers estrangulados.
                     long nowMs = SystemClock.elapsedRealtime();
                     if (currentPlaying && currentDurationMs > 0
-                            && nowMs - lastWatchdogMs > 5000) {
-                        boolean pastEnd = currentRepeat != 2
-                                && extrapolatedPositionMs() >= currentDurationMs
-                                && anchorTimeMs > 0
-                                && nowMs - anchorTimeMs > 3000
-                                && currentPositionMs >= currentDurationMs;
+                            && nowMs - lastWatchdogMs > 3000) {
+                        long rawPos = anchorPositionMs
+                                + (long) ((nowMs - anchorTimeMs) * currentSpeed);
+                        boolean pastEnd = anchorTimeMs > 0
+                                && rawPos >= currentDurationMs + 1200
+                                && lastJsReportMs > 0
+                                && nowMs - lastJsReportMs > 2500;
                         boolean jsSilent = lastJsReportMs > 0
-                                && nowMs - lastJsReportMs > 8000;
+                                && nowMs - lastJsReportMs > 4000;
+                        boolean posFrozen = lastJsPosAdvanceMs > 0
+                                && nowMs - lastJsPosAdvanceMs > 4000
+                                && lastJsReportMs > 0
+                                && nowMs - lastJsReportMs <= 4000;
                         if (pastEnd) {
                             lastWatchdogMs = nowMs;
                             MainActivity.dispatchCommand("watchdog-end");
-                        } else if (jsSilent) {
+                        } else if (jsSilent || posFrozen) {
                             lastWatchdogMs = nowMs;
                             MainActivity.dispatchCommand("watchdog-check");
                         }
@@ -489,6 +509,10 @@ public class PlaybackService extends Service {
         }
         reanchor(); // v31: nova ancora a cada estado completo do JS
         lastJsReportMs = SystemClock.elapsedRealtime(); // v36
+        if (currentPositionMs != lastJsPosMs) {
+            lastJsPosMs = currentPositionMs;
+            lastJsPosAdvanceMs = lastJsReportMs; // v38
+        }
         updateSessionAndNotification();
         return START_NOT_STICKY;
     }
@@ -595,6 +619,10 @@ public class PlaybackService extends Service {
                     currentPositionMs = Math.max(0, positionMs);
                     currentPlaying = playing;
                     lastJsReportMs = SystemClock.elapsedRealtime(); // v36
+                    if (positionMs != lastJsPosMs) {
+                        lastJsPosMs = positionMs;
+                        lastJsPosAdvanceMs = lastJsReportMs; // v38
+                    }
                     if (speed > 0) currentSpeed = speed;
                     reanchor();
                     // v31: salto p/ tras = virada do loop/recomeco/busca:

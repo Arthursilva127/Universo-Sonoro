@@ -1,0 +1,1 @@
+Correção do loop com Bluetooth e tela apagada: repetir uma faixa ou a lista toda agora funciona em segundo plano, na tela de bloqueio e com a tela desligada, sem cortar no fim da música. Com o loop desligado, as músicas tocam uma vez e param. Ao desconectar o Bluetooth, a reprodução continua pausando corretamente.
